@@ -1,0 +1,20 @@
+TRADUCTOR DE IMÁGENES — GRATIS 2.7.0 / FREE IMAGE TRANSLATOR
+
+Creado por Wizz172 con la asistencia de ChatGPT (OpenAI).
+Created by Wizz172 with assistance from ChatGPT (OpenAI).
+
+Guías completas / Full guides: ../docs/INSTALL.es.md and ../docs/INSTALL.en.md
+Inicio / Home: ../README.es.md and ../README.md
+Apoyo voluntario / Optional support: https://ko-fi.com/wizz172
+
+Instalación rápida / Quick installation:
+1. Instala Ollama / Install Ollama: https://ollama.com/download/windows
+2. PowerShell: ollama pull qwen3-vl:4b-instruct
+3. brave://extensions/ (or chrome://extensions/ or edge://extensions/)
+4. Activa modo de desarrollador / Enable developer mode.
+5. Cargar descomprimida / Load unpacked: selecciona esta carpeta / select this folder.
+6. Selecciona Ollama, los idiomas y guarda / Choose Ollama, languages and save.
+7. Si HTTP 403, autoriza el origen exacto / If HTTP 403, allow the exact extension origin using the installation guide.
+
+La interfaz está en español / The current UI is in Spanish.
+No se requiere una clave de OpenAI / No OpenAI API key is required.

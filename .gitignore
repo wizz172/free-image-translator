@@ -1,0 +1,8 @@
+# Local secrets and generated artifacts
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,89 @@
+# Guía de instalación y uso — v2.7.0
+
+[English](INSTALL.en.md) · [Inicio](../README.es.md)
+
+## 1. Requisitos
+
+- Brave, Chrome o Edge de escritorio basados en Chromium 116 o posterior, con las API de extensiones necesarias. La configuración probada por el autor es Brave en Windows 11.
+- Ollama instalado y un modelo de visión local. Recomendado: Qwen3-VL 4B Instruct (descarga de aproximadamente 3,3 GB). La memoria necesaria al ejecutarlo es mayor y depende del contexto y la imagen. Una GPU compatible acelera el proceso; no se exige una RTX específica.
+- Conexión a Internet para descargar el programa y el modelo. Después, Ollama puede traducir localmente sin Internet.
+
+## 2. Instalar Ollama y el modelo
+
+Descarga [Ollama para Windows](https://ollama.com/download/windows), instálalo y ábrelo. En PowerShell ejecuta:
+
+```powershell
+ollama pull qwen3-vl:4b-instruct
+ollama list
+ollama run qwen3-vl:4b-instruct
+```
+
+Cuando aparezca `>>>`, escribe `Traduce al español: こんにちは`. Si responde «Hola», la prueba de texto funciona. Escribe `/bye` para volver a PowerShell y ejecuta `ollama ps`. La columna `PROCESSOR` indica cómo se distribuye el modelo entre CPU y GPU. Si tienes NVIDIA, `nvidia-smi` muestra el uso de la tarjeta. Una prueba de texto no demuestra todavía que la traducción de imágenes funcione.
+
+## 3. Instalar la extensión
+
+1. En GitHub, selecciona **Code > Download ZIP** (o descarga el ZIP de una release si está disponible). Descomprime el archivo en una carpeta permanente.
+2. Abre la página de extensiones: `brave://extensions/`, `chrome://extensions/` o `edge://extensions/`.
+3. Activa **Modo de desarrollador** y pulsa **Cargar descomprimida**.
+4. Selecciona `extension` dentro del repositorio (o la carpeta de la release que contiene `manifest.json`). No selecciones el ZIP ni la carpeta padre por error.
+5. Fija la extensión a la barra mediante el icono de rompecabezas. No muevas ni borres la carpeta instalada.
+
+## 4. Configurar Ollama
+
+Abre la extensión, selecciona **Ollama (local, sin clave)**, origen y destino (por ejemplo, japonés y español). Pulsa **Detectar modelos instalados**, verifica `qwen3-vl:4b-instruct`, guarda y pulsa **Probar conexión**. La prueba comprueba la lista de modelos, no la inferencia de imágenes.
+
+Si falla una traducción con HTTP 403, autoriza el origen exacto que se muestra bajo `OLLAMA_ORIGINS` en la extensión. Cierra Ollama completamente desde la bandeja del sistema. Sustituye el marcador `ID_DE_TU_EXTENSION` por el identificador real de 32 letras:
+
+```powershell
+$origin = 'chrome-extension://ID_DE_TU_EXTENSION'
+setx OLLAMA_ORIGINS $origin
+$env:OLLAMA_ORIGINS = $origin
+ollama serve
+```
+
+Deja PowerShell abierto si usas `ollama serve`. Si aparece «address already in use», cierra la instancia existente de Ollama (no ejecutes dos servidores). `setx` conserva el valor para procesos futuros y puede reemplazar una lista personalizada anterior; si ya autorizaste otros orígenes, conserva únicamente los que necesites, separados por comas. Para iniciar Ollama desde la bandeja en el futuro, puede ser necesario cerrar sesión en Windows y volver a entrar para que herede el cambio. No autorices todos los orígenes ni expongas el puerto 11434 a Internet.
+
+## 5. Traducir
+
+- **Traducir imagen completa:** detecta una imagen visible y procesa toda la imagen. Si está bloqueada para lectura directa, realiza capturas desplazándose por secciones; mantén la pestaña activa y no muevas ni cambies el tamaño de la ventana durante la captura. Esc permite cancelar el desplazamiento. Límite de 60 secciones.
+- **Seleccionar región visible:** arrastra el ratón sobre el texto que quieras traducir. Esc cancela la selección.
+- **Clic derecho > Traducir imagen completa:** selecciona una imagen concreta cuando el navegador lo permita.
+- **Original:** alterna el texto original y la traducción. **Leer texto:** abre los diálogos, con transcripción original en Ollama. **Colocar/Reubicar:** marca el globo manualmente si el modelo no identificó bien su posición. **×:** cierra la capa.
+- **Quitar traducciones de esta página:** borra la capa si queda texto de una imagen anterior. La versión 2.7 también intenta limpiar automáticamente al cambiar la URL o la imagen detectada.
+- **Revisar traducción para mayor calidad:** activado por defecto en Ollama; mejora potencialmente la coherencia a cambio de más tiempo.
+
+El modo completo procesa una imagen por operación, no todas las imágenes de un capítulo. Algunos visores dinámicos, iframes y páginas internas no admiten la captura. Los textos que cruzan secciones pueden quedar partidos o repetidos. Verifica los resultados importantes.
+
+## 6. Gemini opcional
+
+Si prefieres el motor en línea, crea una clave de [Google AI Studio](https://aistudio.google.com/apikey) y selecciona Gemini. Elige un modelo de visión disponible en tu proyecto, guarda y prueba. La disponibilidad y los límites gratuitos pueden cambiar; si activas facturación, pueden existir cobros. La clave se guarda durante la sesión del navegador. Las imágenes seleccionadas se envían a Google; consulta sus términos antes de utilizar contenido sensible. El uso de Ollama no requiere esta clave.
+
+## 7. Solución de problemas
+
+| Problema | Acción |
+| --- | --- |
+| Modelo no encontrado | Ejecuta `ollama list` y selecciona el nombre exacto. |
+| HTTP 403 / Failed to fetch | Verifica el servidor y `OLLAMA_ORIGINS` según el paso 4. |
+| Conexión correcta, pero no traduce | Revisa el registro del servidor y prueba una región pequeña. |
+| Traducción lenta | Comprueba `ollama ps`; prueba un recorte pequeño o desactiva la revisión adicional. |
+| Coordenadas imprecisas | Usa Leer texto y Colocar/Reubicar. |
+| Texto de una página anterior | Usa Quitar traducciones de esta página y recarga la página. |
+| Solo parte visible | Comprueba que el lector permite desplazamiento normal y mantén la pestaña activa. |
+
+Para consultar el registro de Ollama en Windows cuando se ejecuta desde la aplicación:
+
+```powershell
+Get-Content "$env:LOCALAPPDATA\Ollama\server.log" -Tail 30
+```
+
+Si ejecutas `ollama serve` manualmente, consulta su propia ventana. Si el problema continúa, reporta navegador/versión, modelo, sistema operativo, pasos y error; elimina claves, rutas personales e imágenes sensibles.
+
+## 8. Actualizar o desinstalar
+
+Para actualizar, copia los archivos de la nueva versión sobre la misma carpeta instalada, pulsa Recargar en la página de extensiones y actualiza las pestañas de lectura. Conserva el identificador para no repetir la configuración de Ollama. Para desinstalar, pulsa Quitar en el navegador y después elimina la carpeta si ya no la necesitas. Ollama y sus modelos se administran por separado.
+
+## 9. Ayuda y donaciones
+
+Creado por Wizz172 con la asistencia de ChatGPT (OpenAI). El proyecto es gratuito y puedes apoyarlo voluntariamente en [Ko-fi](https://ko-fi.com/wizz172).
+
+Referencias: [Ollama FAQ](https://docs.ollama.com/faq), [documentación de instalación de extensiones de Chromium](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world), [modelo Qwen3-VL](https://ollama.com/library/qwen3-vl).
