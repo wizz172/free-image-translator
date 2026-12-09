@@ -1,6 +1,100 @@
-const $=id=>document.getElementById(id);const status=t=>$('status').textContent=t;const show=()=>{$('gemini').hidden=$('provider').value!=='gemini';$('local').hidden=$('provider').value!=='local';};$('origin').textContent='chrome-extension://'+chrome.runtime.id;function addOption(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}addOption($('sourceLang'),'auto','Detectar automáticamente');for(const [code,[label]] of Object.entries(LANGUAGES)){addOption($('sourceLang'),code,label);addOption($('targetLang'),code,label);}$('sourceLang').value='ja';$('targetLang').value='es';$('provider').value='local';$('reviewQuality').checked=true;const ready=(async()=>{const v=await chrome.storage.local.get(['provider','geminiModel','localModel','sourceLang','targetLang','reviewQuality']);for(const k of Object.keys(v)){if(k==='reviewQuality')$(k).checked=v[k]!==false;else $(k).value=v[k];}const {geminiKey}=await chrome.storage.session.get('geminiKey');if(geminiKey)$('key').placeholder='Clave guardada en esta sesión';show();})();$('provider').onchange=show;async function save(){await ready;const sourceLang=$('sourceLang').value,targetLang=$('targetLang').value;languagePair({sourceLang,targetLang});const provider=$('provider').value,geminiModel=$('geminiModel').value.trim(),localModel=$('localModel').value.trim(),geminiKey=$('key').value.trim();if(!geminiModel||!localModel)throw Error('Completa los nombres de modelos.');await chrome.storage.local.set({provider,geminiModel,localModel,sourceLang,targetLang,reviewQuality:$('reviewQuality').checked});if(geminiKey){await chrome.storage.session.set({geminiKey});$('key').value='';$('key').placeholder='Clave guardada en esta sesión';}}$('save').onclick=async()=>{try{await save();status('Configuración guardada.');}catch(e){status(e.message);}};$('clear').onclick=async()=>{await chrome.storage.session.remove('geminiKey');$('key').value='';$('key').placeholder='Clave de Google AI Studio';status('Clave borrada.');};$('test').onclick=async()=>{try{await save();status('Probando conexión…');status(await job('test'));}catch(e){status(e.message);}};$('start').onclick=async()=>{try{await save();const r=await chrome.runtime.sendMessage({type:'startTab'});if(r.error)throw Error(r.error);window.close();}catch(e){status(e.message);}};
+const $ = id => document.getElementById(id);
+const t = message => fitText($('uiLang').value, message);
+const labels = Array.from(document.querySelectorAll('[data-ui]'), el => [el, el.textContent]);
+const fields = ['provider','localModel','geminiModel','sourceLang','targetLang','uiLang','format','direction'];
+let hasKey = false;
 
-const send=async m=>{const r=await chrome.runtime.sendMessage(m);if(!r)throw Error('Sin respuesta de la extensión.');if(r.error)throw Error(r.error);return r;};async function job(op,image){const {id}=await send({type:'job',op,image});for(let n=0;n<330;n++){await new Promise(r=>setTimeout(r,2000));const j=await send({type:'poll',id});if(j.done)return j.result;}throw Error('El procesamiento superó el límite. Prueba un recorte más pequeño.');}
-$('detect').onclick=async()=>{try{await ready;status('Buscando modelos…');const names=await job('models');$('localModels').replaceChildren(...names.map(n=>{const o=document.createElement('option');o.value=n;return o;}));const current=$('localModel').value.trim();const preferred=names.find(n=>n===current)||names.find(n=>/^qwen3-vl:/i.test(n)&&/4b.*instruct/i.test(n))||names.find(n=>/^qwen3-vl:/i.test(n))||names.find(n=>/llava|gemma3|moondream|qwen2.5vl/i.test(n));if(preferred){$('localModel').value=preferred;await save();}status(names.length?'Detectados: '+names.join(', ')+(preferred?' · Seleccionado: '+preferred:' · Elige un modelo que admita imágenes.'):'No hay modelos locales instalados.');}catch(e){status(e.message);}};
-$('auto').onclick=async()=>{try{await save();await send({type:'startTab',auto:true});window.close();}catch(e){status(e.message);}};
-$('clearPage').onclick=async()=>{try{await send({type:'clearTab'});window.close();}catch(e){status(e.message);}};
+function localize() {
+  document.documentElement.lang = $('uiLang').value;
+  for (const [el, original] of labels) el.textContent = t(original);
+  for (const id of ['sourceLang','targetLang']) {
+    const select = $(id);
+    const current = select.value || (id === 'sourceLang' ? 'ja' : 'es');
+    select.replaceChildren();
+    if (id === 'sourceLang') select.add(new Option(t('Detectar automáticamente'), 'auto'));
+    for (const [code, names] of Object.entries(LANGUAGES)) {
+      select.add(new Option(names[$('uiLang').value === 'en' ? 1 : 0], code));
+    }
+    select.value = current;
+  }
+  $('key').placeholder = t(hasKey ? 'Clave guardada en esta sesión' : 'Clave de Google AI Studio');
+}
+function showProvider() {
+  $('local').hidden = $('provider').value !== 'local';
+  $('gemini').hidden = $('provider').value !== 'gemini';
+}
+async function load() {
+  const saved = await chrome.storage.local.get([...fields, 'reviewQuality']);
+  hasKey = Boolean((await chrome.storage.session.get('geminiKey')).geminiKey);
+  $('uiLang').value = saved.uiLang === 'en' ? 'en' : 'es';
+  localize();
+  for (const id of fields) if (id !== 'uiLang' && saved[id] != null) $(id).value = saved[id];
+  $('reviewQuality').checked = saved.reviewQuality !== false;
+  $('origin').textContent = 'chrome-extension://' + chrome.runtime.id;
+  showProvider();
+}
+async function save() {
+  const values = Object.fromEntries(fields.map(id => [id, $(id).value.trim()]));
+  languagePair(values);
+  if (!values.localModel || !values.geminiModel) throw Error(t('Completa los nombres de modelos.'));
+  await chrome.storage.local.set({...values, reviewQuality:$('reviewQuality').checked});
+  const key = $('key').value.trim();
+  if (key) {
+    await chrome.storage.session.set({geminiKey:key});
+    hasKey = true;
+    $('key').value = '';
+    localize();
+  }
+}
+async function send(message) {
+  const reply = await chrome.runtime.sendMessage(message);
+  if (!reply || reply.error) throw Error(t(reply?.error || 'Sin respuesta de la extensión.'));
+  return reply;
+}
+async function job(op) {
+  const {id} = await send({type:'job', op});
+  for (let n = 0; n < 330; n++) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const reply = await send({type:'poll',id});
+    if (reply.done) return reply.result;
+  }
+  throw Error(t('El procesamiento superó el límite. Prueba un recorte más pequeño.'));
+}
+function status(text) { $('status').textContent = t(text); }
+function action(id, task) {
+  $(id).onclick = async () => {
+    try { await ready; await task(); } catch (error) { status(error.message); }
+  };
+}
+const ready = load();
+ready.catch(error => status(error.message));
+$('uiLang').onchange = async () => {
+  localize();
+  status('');
+  try { await chrome.storage.local.set({uiLang:$('uiLang').value}); }
+  catch (error) { status(error.message); }
+};
+$('provider').onchange = showProvider;
+action('save', async () => { await save(); status('Configuración guardada.'); });
+action('test', async () => { await save(); status('Probando conexión…'); status(await job('test')); });
+action('clear', async () => {
+  await chrome.storage.session.remove('geminiKey');
+  $('key').value = ''; hasKey = false; localize(); status('Clave borrada.');
+});
+action('detect', async () => {
+  status('Buscando modelos…');
+  const names = await job('models');
+  $('localModels').replaceChildren(...names.map(n => new Option(n,n)));
+  const current = $('localModel').value.trim();
+  const preferred = [current,'qwen3-vl:4b-instruct','qwen3-vl:8b-instruct'].find(n => names.includes(n))
+    || names.find(n => /qwen3-vl|gemma3|llava|moondream|qwen2.5vl/i.test(n));
+  if (preferred) { $('localModel').value = preferred; await save(); }
+  status(names.length ? t('Detectados: ') + names.join(', ') + (preferred ? t(' · Seleccionado: ') + preferred :
+    t(' · Elige un modelo que admita imágenes.')) : 'No hay modelos locales instalados.');
+});
+for (const id of ['auto','start']) action(id, async () => {
+  await save();
+  await send({type:'startTab', auto:id === 'auto'});
+  window.close();
+});
+action('clearPage', async () => { await send({type:'clearTab'}); window.close(); });

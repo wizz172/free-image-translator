@@ -1,8 +1,35 @@
-const jobs=new Map();
-const worker=new Worker('engine.js');
-worker.onmessage=({data:m})=>{if(jobs.has(m.id))jobs.set(m.id,{...m,done:true,at:Date.now()});};
-worker.onerror=e=>{for(const [id,j] of jobs)if(!j.done)jobs.set(id,{done:true,error:'Error del motor: '+e.message,at:Date.now()});};
-chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.target!=='offscreen')return;
-if(m.type==='submit'){for(const [id,j] of jobs)if(Date.now()-j.at>960000)jobs.delete(id);jobs.set(m.id,{done:false,at:Date.now()});worker.postMessage(m);reply({ok:true});}
-if(m.type==='poll'){const j=jobs.get(m.id);reply(j||{done:true,error:'Se perdió la tarea. Intenta de nuevo.'});if(j?.done)jobs.delete(m.id);}
+const jobs = new Map();
+let worker;
+function engine() {
+  if (worker) return worker;
+  worker = new Worker('engine.js');
+  worker.onmessage = ({data}) => {
+    if (jobs.has(data.id)) jobs.set(data.id, {...data, done:true, at:Date.now()});
+  };
+  worker.onerror = event => {
+    for (const [id, job] of jobs) {
+      if (!job.done) jobs.set(id, {done:true, error:'Error del motor: ' + event.message, at:Date.now()});
+    }
+    worker.terminate();
+    worker = undefined;
+  };
+  return worker;
+}
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message.target !== 'offscreen') return;
+  if (message.type === 'submit') {
+    for (const [id, job] of jobs) if (Date.now() - job.at > 960000) jobs.delete(id);
+    jobs.set(message.id, {done:false, at:Date.now()});
+    try {
+      engine().postMessage(message);
+      reply({ok:true});
+    } catch (error) {
+      jobs.delete(message.id);
+      reply({error:error.message});
+    }
+  } else if (message.type === 'poll') {
+    const job = jobs.get(message.id);
+    reply(job || {done:true, error:'Se perdió la tarea. Intenta de nuevo.'});
+    if (job?.done) jobs.delete(message.id);
+  }
 });

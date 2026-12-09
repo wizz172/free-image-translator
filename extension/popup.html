@@ -1,1 +1,39 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><style>body{font:14px system-ui;width:340px;padding:12px;color:#202124}input,select,button{box-sizing:border-box;width:100%;padding:8px;margin:5px 0}button{cursor:pointer}small{display:block;color:#555}#status{overflow-wrap:anywhere}a{color:#1456a0}h2{margin:0 0 8px}label{display:block}button.primary{background:#1659a6;color:white;border:0;border-radius:5px}code{font-size:11px;overflow-wrap:anywhere}</style></head><body><h2>Traductor de imágenes · 2.7</h2><label>Idioma de origen<select id="sourceLang"></select></label><label>Idioma de destino<select id="targetLang"></select></label><label>Motor de traducción<select id="provider"><option value="gemini">Gemini (cuota gratuita)</option><option value="local">Ollama (local, sin clave)</option></select></label><section id="gemini"><label>Clave API de Gemini<input id="key" type="password" autocomplete="off" placeholder="Clave de Google AI Studio"></label><small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Crear clave gratuita</a> · Usa un proyecto sin facturación. Google puede usar las imágenes del nivel gratuito para mejorar sus productos.</small><label>Modelo<input id="geminiModel" value="gemini-3.1-flash-lite"></label><button id="clear">Borrar clave de esta sesión</button></section><section id="local" hidden><label>Modelo local<input id="localModel" list="localModels" value="qwen3-vl:4b-instruct"></label><datalist id="localModels"></datalist><label><input id="reviewQuality" type="checkbox" style="width:auto;vertical-align:middle"> Revisar traducción para mayor calidad</label><small>Ollama: una revisión adicional de gramática, contexto y fidelidad; puede tardar más.</small><button id="detect">Detectar modelos instalados</button><small>Instala <a href="https://ollama.com/download/windows" target="_blank" rel="noopener noreferrer">Ollama</a> y descarga el modelo. Permite este origen en OLLAMA_ORIGINS:<br><code id="origin"></code></small></section><button id="save">Guardar configuración</button><button id="test">Probar conexión</button><hr><button class="primary" id="auto">Traducir imagen completa</button><button id="start">Seleccionar región visible</button><button id="clearPage">Quitar traducciones de esta página</button><small>También puedes hacer clic derecho sobre una imagen. Si no puede leerse directamente, se desplazará y capturará por secciones. Mantén la pestaña activa durante la captura.</small><p id="status" role="status"></p><script src="languages.js"></script><script src="popup.js"></script></body></html>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Free Image Translator</title>
+<style>
+body{font:14px system-ui;width:340px;padding:12px;color:#202124} label,small{display:block} small{color:#555}
+input,select,button{box-sizing:border-box;width:100%;padding:7px;margin:4px 0}
+button{cursor:pointer} h2{margin:0 0 8px} code,#status{overflow-wrap:anywhere} code{font-size:11px}
+input[type=checkbox]{width:auto} .primary{background:#1659a6;color:white;border:0;border-radius:5px}
+</style></head>
+<body>
+<h2><span data-ui>Traductor de imágenes</span> · 2.8 beta</h2>
+<label><span data-ui>Idioma de la interfaz</span><select id="uiLang"><option value="es">Español</option><option value="en">English</option></select></label>
+<label><span data-ui>Idioma de origen</span><select id="sourceLang"></select></label>
+<label><span data-ui>Idioma de destino</span><select id="targetLang"></select></label>
+<label><span data-ui>Formato de la obra</span><select id="format">
+<option value="auto" data-ui>Automático</option><option value="manga">Manga</option>
+<option value="webcomic" data-ui>Cómic digital / webtoon</option><option value="manhua">Manhua</option>
+</select></label>
+<label><span data-ui>Sentido de lectura</span><select id="direction">
+<option value="default" data-ui>Según el formato</option><option value="rtl" data-ui>Derecha a izquierda</option>
+<option value="ltr" data-ui>Izquierda a derecha</option><option value="vertical" data-ui>De arriba abajo</option>
+</select></label>
+<label><span data-ui>Motor de traducción</span><select id="provider"><option value="local" data-ui>Ollama (local, sin clave)</option><option value="gemini" data-ui>Gemini (en línea)</option></select></label>
+<section id="local">
+<label><span data-ui>Modelo local</span><input id="localModel" list="localModels" value="qwen3-vl:4b-instruct"></label><datalist id="localModels"></datalist>
+<label><input id="reviewQuality" type="checkbox" checked> <span data-ui>Revisar traducción para mayor calidad</span></label>
+<small data-ui>La revisión comprueba contexto y fidelidad. Puede tardar más.</small><button id="detect" data-ui>Detectar modelos instalados</button>
+<small><span data-ui>Origen de la extensión para OLLAMA_ORIGINS</span><br><code id="origin"></code></small>
+</section>
+<section id="gemini" hidden>
+<label><span data-ui>Clave API de Gemini</span><input id="key" type="password" autocomplete="off"></label>
+<small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" data-ui>Crear clave</a> · <span data-ui>Google recibe las imágenes. Comprueba la cuota y la facturación de tu proyecto.</span></small>
+<label><span data-ui>Modelo</span><input id="geminiModel" value="gemini-3.1-flash-lite"></label>
+<button id="clear" data-ui>Borrar clave de esta sesión</button>
+</section>
+<button id="save" data-ui>Guardar configuración</button><button id="test" data-ui>Probar conexión</button><hr>
+<button class="primary" id="auto" data-ui>Traducir imagen completa</button><button id="start" data-ui>Seleccionar región visible</button>
+<button id="clearPage" data-ui>Quitar traducciones de esta página</button><small data-ui>Mantén la pestaña activa durante la captura.</small>
+<p id="status" role="status"></p><script src="ui.js"></script><script src="languages.js"></script><script src="popup.js"></script>
+</body></html>

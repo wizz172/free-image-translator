@@ -1,4 +1,4 @@
-# Installation and user guide — v2.7.0
+# Installation and user guide — 2.8 beta
 
 [Español](INSTALL.es.md) · [Home](../README.md)
 
@@ -28,7 +28,7 @@ At the `>>>` prompt, type `Translate into Spanish: こんにちは`. A reply suc
 4. Select the repository's `extension` directory (or the release directory containing `manifest.json`). Do not select the ZIP itself or the wrong parent folder.
 5. Pin the extension using the browser's extensions menu. Do not move or delete the installed directory.
 
-The interface is currently in Spanish. This guide translates the button names so English-speaking users can follow along.
+Select **English** under **Idioma de la interfaz** to use the labels below.
 
 ## 4. Configure Ollama
 
@@ -44,6 +44,27 @@ ollama serve
 ```
 
 Keep PowerShell open when using `ollama serve`. If the port is already in use, quit the existing Ollama instance rather than starting a second server. `setx` persists the setting for future processes and can overwrite a custom list; preserve any other necessary trusted origins in a comma-separated list. To use the tray application later, you may need to sign out of Windows and sign in again so it inherits the change. Do not allow all origins or expose port 11434 to the internet.
+
+### Publication format and reading order
+
+Choose **Interface language** to switch between Spanish and English. The language selection saves immediately. Select a format and direction, click **Save settings** and translate again. The artwork keeps its orientation.
+
+| Format | Suggested reading order |
+| --- | --- |
+| Automatic | The model infers the layout from the original artwork. |
+| Manga | Right to left within each tier, tiers from top to bottom. |
+| Webcomic / webtoon | Down the strip, following dialogue cues within each panel. |
+| Manhua | Infer the edition’s layout or choose left to right, right to left or vertical yourself. |
+
+An explicit direction overrides the format default. Each engine estimates the panel and bubble sequence. **Read text** follows that sequence while overlays retain their original coordinates. Irregular layouts, spreads or panels split across captures may need review. In Ollama mode, open **Ollama diagnostics** on a block to compare the scene description, source, first draft and reviewed translation.
+
+### Compare local models
+
+Start with `qwen3-vl:4b-instruct` (3.3 GB download). To compare quality, run `ollama pull qwen3-vl:8b-instruct` (6.2 GB) and select that name under **Local model**. `gemma3:4b` (3.4 GB) is another vision model. Runtime memory also depends on context and image size. **Detect installed models** lists local models. Run `ollama ps` during translation to check CPU/GPU placement.
+
+Compare both Qwen sizes on the same three pages with identical reading direction and review settings. Check bubble order, who acts on whom, omissions and total time. Local inference has no per-request charge or subscription. It uses your machine’s electricity, time and memory.
+
+[Qwen 4B](https://ollama.com/library/qwen3-vl:4b-instruct) · [Qwen 8B](https://ollama.com/library/qwen3-vl:8b-instruct) · [Gemma 3](https://ollama.com/library/gemma3:4b)
 
 ## 5. Translate images
 

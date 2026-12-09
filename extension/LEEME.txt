@@ -1,4 +1,4 @@
-TRADUCTOR DE IMÁGENES — GRATIS 2.7.0 / FREE IMAGE TRANSLATOR
+TRADUCTOR DE IMÁGENES — GRATIS 2.8 beta / FREE IMAGE TRANSLATOR
 
 Creado por Wizz172 con la asistencia de ChatGPT (OpenAI).
 Created by Wizz172 with assistance from ChatGPT (OpenAI).
@@ -16,5 +16,7 @@ Instalación rápida / Quick installation:
 6. Selecciona Ollama, los idiomas y guarda / Choose Ollama, languages and save.
 7. Si HTTP 403, autoriza el origen exacto / If HTTP 403, allow the exact extension origin using the installation guide.
 
-La interfaz está en español / The current UI is in Spanish.
+Interfaz: español o inglés / Interface: Spanish or English.
+Manga: derecha a izquierda / right to left. Webtoon: vertical.
+Manhua: selecciona el sentido de tu edición / select the direction of your edition.
 No se requiere una clave de OpenAI / No OpenAI API key is required.

@@ -2,7 +2,7 @@
 
 [Español](README.es.md) · [Installation guide](docs/INSTALL.en.md) · [Guía de instalación](docs/INSTALL.es.md)
 
-**Free, multilingual image translation in your desktop browser.** Read manga, comics, webtoons and other images in your preferred language. Version **2.7.0** uses local AI through Ollama, with an optional online Gemini backend.
+**Free, multilingual image translation in your desktop browser.** Read manga, comics, webtoons and other images in your preferred language. This **2.8 beta** branch uses local AI through Ollama, with an optional online Gemini backend.
 
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/wizz172)
 
@@ -24,7 +24,7 @@
 4. Open the extension, select Ollama and your languages, save settings and test the connection. If HTTP 403 occurs, follow the [installation guide](docs/INSTALL.en.md) to authorize only this extension's origin.
 5. On a page with an image, choose **Traducir imagen completa** (Translate full image). Keep the tab active while capturing sections.
 
-The current extension interface is in Spanish; the English guide provides button translations. No OpenAI API key is needed.
+Choose English or Spanish under **Interface language**. **Publication format** and **Reading direction** describe the original artwork independently of the translation language. No OpenAI API key is needed.
 
 ## Compatibility and limitations
 

@@ -2,7 +2,7 @@
 
 [English](README.md) · [Guía de instalación](docs/INSTALL.es.md) · [Installation guide](docs/INSTALL.en.md)
 
-**Traduce imágenes entre diferentes idiomas directamente en tu navegador de escritorio.** Lee mangas, cómics, webtoons y otras imágenes en tu idioma preferido. La versión **2.7.0** usa inteligencia artificial local mediante Ollama y ofrece Gemini como alternativa en línea.
+**Traduce imágenes entre diferentes idiomas directamente en tu navegador de escritorio.** Lee mangas, cómics, webtoons y otras imágenes en tu idioma preferido. Esta rama de prueba **2.8 beta** usa inteligencia artificial local mediante Ollama y ofrece Gemini como alternativa en línea.
 
 [![Apóyame en Ko-fi](https://img.shields.io/badge/Ap%C3%B3yame%20en-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/wizz172)
 
@@ -24,7 +24,7 @@
 4. Abre la extensión, selecciona Ollama y los idiomas, guarda y prueba la conexión. Si aparece HTTP 403, sigue la [guía de instalación](docs/INSTALL.es.md) para autorizar únicamente el origen de tu extensión.
 5. En la página de lectura, pulsa **Traducir imagen completa**. Mantén la pestaña activa durante la captura por secciones.
 
-La interfaz actual está en español. No requiere una clave de OpenAI.
+Puedes elegir español o inglés en **Idioma de la interfaz**. **Formato de la obra** y **Sentido de lectura** se aplican al original, con independencia del idioma de destino. No requiere una clave de OpenAI.
 
 ## Compatibilidad y límites
 

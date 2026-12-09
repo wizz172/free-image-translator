@@ -1,4 +1,4 @@
-# Guía de instalación y uso — v2.7.0
+# Guía de instalación y uso — 2.8 beta
 
 [English](INSTALL.en.md) · [Inicio](../README.es.md)
 
@@ -42,6 +42,27 @@ ollama serve
 ```
 
 Deja PowerShell abierto si usas `ollama serve`. Si aparece «address already in use», cierra la instancia existente de Ollama (no ejecutes dos servidores). `setx` conserva el valor para procesos futuros y puede reemplazar una lista personalizada anterior; si ya autorizaste otros orígenes, conserva únicamente los que necesites, separados por comas. Para iniciar Ollama desde la bandeja en el futuro, puede ser necesario cerrar sesión en Windows y volver a entrar para que herede el cambio. No autorices todos los orígenes ni expongas el puerto 11434 a Internet.
+
+### Formato y orden de lectura
+
+Selecciona **Idioma de la interfaz** para ver los controles en español o inglés. El cambio se guarda al elegirlo. Selecciona el formato y el sentido, pulsa **Guardar configuración** y vuelve a traducir. La imagen conserva su orientación.
+
+| Formato | Lectura sugerida |
+| --- | --- |
+| Automático | El modelo interpreta la composición original. |
+| Manga | Derecha a izquierda en cada fila, avanzando de arriba abajo. |
+| Cómic digital / webtoon | Paneles de arriba abajo. Los globos de cada panel siguen sus pistas visuales. |
+| Manhua | El modelo interpreta la edición. Puedes indicar izquierda a derecha, derecha a izquierda o vertical. |
+
+La dirección explícita tiene prioridad sobre el formato. Cada motor estima la secuencia de paneles y globos. **Leer texto** sigue esa secuencia y los globos conservan sus coordenadas. Una doble página, una composición irregular o un corte entre dos capturas pueden requerir revisión. En Ollama, abre **Diagnóstico de Ollama** en un bloque para comparar la escena descrita, el original, el borrador y el resultado revisado.
+
+### Comparar modelos locales
+
+Empieza con `qwen3-vl:4b-instruct` (3,3 GB de descarga). Para comparar la calidad instala `ollama pull qwen3-vl:8b-instruct` (6,2 GB) y elige ese nombre en **Modelo local**. `gemma3:4b` (3,4 GB) es otra opción con visión. La memoria en ejecución también depende del contexto y de la imagen. **Detectar modelos instalados** muestra la lista local. Ejecuta `ollama ps` durante la traducción para ver el reparto entre CPU y GPU.
+
+Prueba ambos Qwen en las mismas tres páginas con igual dirección y revisión. Compara si conservan el orden de los globos, quién hace qué, las omisiones y el tiempo total. Ollama local funciona sin suscripción ni coste por petición. La electricidad, el tiempo y la memoria los aporta tu equipo.
+
+[Qwen 4B](https://ollama.com/library/qwen3-vl:4b-instruct) · [Qwen 8B](https://ollama.com/library/qwen3-vl:8b-instruct) · [Gemma 3](https://ollama.com/library/gemma3:4b)
 
 ## 5. Traducir
 
