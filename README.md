@@ -32,7 +32,7 @@ Designed for desktop Chromium 116+ with the required extension APIs. The maintai
 
 ## Privacy
 
-In Ollama mode, image and text requests go to the local server at `127.0.0.1:11434`. Use a locally installed vision model, not a cloud model. Gemini sends selected image content to Google's API; check the provider's terms and privacy policy. Do not include confidential material or API keys in issues. See [privacy notes](docs/PRIVACY.md).
+**Private mode** is on by default. It processes captures using local Ollama and discards text and private jobs when you navigate away. To use Gemini, disable private mode and select the online engine. [Privacy details](docs/PRIVACY.md).
 
 ## Support the project
 

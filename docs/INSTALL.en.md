@@ -56,7 +56,7 @@ Choose **Interface language** to switch between Spanish and English. The languag
 | Webcomic / webtoon | Down the strip, following dialogue cues within each panel. |
 | Manhua | Infer the edition’s layout or choose left to right, right to left or vertical yourself. |
 
-An explicit direction overrides the format default. Each engine estimates the panel and bubble sequence. **Read text** follows that sequence while overlays retain their original coordinates. Irregular layouts, spreads or panels split across captures may need review. In Ollama mode, open **Ollama diagnostics** on a block to compare the scene description, source, first draft and reviewed translation.
+An explicit direction overrides the format default. Each engine estimates the panel and bubble sequence. **Read text** follows that sequence while overlays retain their original coordinates. Irregular layouts, spreads or panels split across captures may need review. With Ollama selected and private mode off, open **Ollama diagnostics** on a block to compare the scene description, source, first draft and reviewed translation.
 
 ### Compare local models
 
@@ -85,9 +85,11 @@ Use **Traducir imagen completa** for tall manga pages and webtoons. When direct 
 
 One operation translates one image, not every image in a chapter. Some dynamic readers, internal scrolling containers, iframes and browser-internal pages may not support capture. Text crossing section boundaries may be duplicated or cut off. Positioning and translation accuracy are not guaranteed; use the reading panel or manual placement as needed. Version 2.7 also attempts to clear overlays on URL or detected image changes and ignores stale results.
 
+**Private mode** is on by default. Navigating away cancels private work and clears results. You can also use **Clear translations from this page**. [Privacy details](PRIVACY.md).
+
 ## 6. Optional Gemini backend
 
-For online translation, create an API key at [Google AI Studio](https://aistudio.google.com/apikey), select Gemini and choose a vision model available to your project. Save settings and test the connection. Free-tier availability and limits can change; billing-enabled projects may incur charges. The key is stored for the browser session. Selected image content is sent to Google, so check the provider's data terms before using sensitive images. Ollama mode does not require this key.
+For online translation, turn off **Private mode**, create an API key at [Google AI Studio](https://aistudio.google.com/apikey), select Gemini and choose a vision model available to your project. Save settings and test the connection. Free-tier availability and limits can change; billing-enabled projects may incur charges. The key is stored for the browser session. Selected image content is sent to Google, so check the provider's data terms before using sensitive images. Ollama mode does not require this key.
 
 ## 7. Troubleshooting
 

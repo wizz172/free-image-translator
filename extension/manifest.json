@@ -21,5 +21,8 @@
     "default_popup": "popup.html"
   },
   "minimum_chrome_version": "116",
-  "version_name": "2.8.0 beta · reading layout"
+  "version_name": "2.8.0 beta · private mode",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:11434 https://generativelanguage.googleapis.com; worker-src 'self'"
+  }
 }

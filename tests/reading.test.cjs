@@ -20,7 +20,7 @@ const left  = {text:'左', panel:1, sequence:2, bbox_2d:[100,100,200,250]};
 const right = {text:'右', panel:1, sequence:1, bbox_2d:[700,110,800,250]};
 const below = {text:'下', panel:2, sequence:1, bbox_2d:[750,450,800,500]};
 const tile = 'data:image/png;base64,YWJj';
-const settings = {provider:'local', localModel:'vision', sourceLang:'ja', targetLang:'es',
+const settings = {provider:'local', privateMode:false, localModel:'vision', sourceLang:'ja', targetLang:'es',
   uiLang:'en', format:'manga', direction:'rtl', reviewQuality:true};
 
 test('Ollama: OCR, first draft, review, language-independent order, original positions, cache separation', async () => {
@@ -84,4 +84,42 @@ test('Three linked bubbles share an utterance; replies and panel boundaries star
   const positions=e.placeTranslations([{...units[0],text:'Come, look at this.',original:units[0].text}]);
   assert.deepEqual(Array.from(positions,b=>b.x),[0,10,20]);
   assert.equal(positions.map(b=>b.text).join(' '),'Come, look at this.');
+});
+
+test('Private OCR is ephemeral, hides drafts and refuses remote aliases before uploading an image', async () => {
+  const e=engine();
+  const config={...settings, privateMode:true, reviewQuality:false};
+  const names={models:[{name:'vision'}]};
+  let metadata={model_info:{'general.architecture':'qwen3vl'}}, reads=0;
+  e.request=async url=>url.endsWith('/tags') ? names : metadata;
+  e.localChat=async (_c,_m,schema)=>{
+    if (schema.properties.scene) { reads++; return JSON.stringify({scene:'Private scene',blocks:[right]}); }
+    return JSON.stringify({translations:[{id:0,translation:'Aquí'}]});
+  };
+  for(let i=0;i<2;i++) {
+    const result=await e.translate(config,tile,[]);
+    assert.equal(result.blocks[0].trace,undefined);
+    assert.equal(result.blocks[0].text,'Aquí');
+  }
+  assert.equal(reads,2);
+  assert.equal(vm.runInContext('ocrCache.size',e),0);
+  for (const info of [{remote_host:'https://example.org'}, {remote_model:'remote'}, {}]) {
+    metadata=info;
+    await assert.rejects(e.translate(config,tile,[]),/confirmar/);
+    assert.equal(reads,2);
+  }
+  await assert.rejects(e.translate({...config,provider:'gemini'},tile,[]),/privado/);
+});
+test('Network calls accept fixed endpoints only and never follow redirects or send cookies',async()=>{
+  const e=engine(); e.AbortSignal=AbortSignal; let calls=0;
+  e.fetch=async(u,options)=>{
+    calls++;
+    assert.equal(options.redirect,'error');assert.equal(options.credentials,'omit');
+    assert.equal(options.cache,'no-store');assert.equal(options.referrerPolicy,'no-referrer');
+    return {ok:true,json:async()=>({models:[]})};
+  };
+  await e.models();
+  await assert.rejects(e.request('http://127.0.0.1:11434/anything',{},'local'),/inválida/);
+  await assert.rejects(e.request('https://example.org',{},'local'),/inválida/);
+  assert.equal(calls,1);
 });

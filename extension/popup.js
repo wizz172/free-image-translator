@@ -20,12 +20,16 @@ function localize() {
   $('key').placeholder = t(hasKey ? 'Clave guardada en esta sesión' : 'Clave de Google AI Studio');
 }
 function showProvider() {
+  const privateMode = $('privateMode').checked;
+  $('provider').disabled = privateMode;
+  if (privateMode) $('provider').value = 'local';
   $('local').hidden = $('provider').value !== 'local';
   $('gemini').hidden = $('provider').value !== 'gemini';
 }
 async function load() {
-  const saved = await chrome.storage.local.get([...fields, 'reviewQuality']);
-  hasKey = Boolean((await chrome.storage.session.get('geminiKey')).geminiKey);
+  const saved = await chrome.storage.local.get([...fields, 'reviewQuality', 'privateMode']);
+  $('privateMode').checked = saved.privateMode !== false;
+  hasKey = !$('privateMode').checked && Boolean((await chrome.storage.session.get('geminiKey')).geminiKey);
   $('uiLang').value = saved.uiLang === 'en' ? 'en' : 'es';
   localize();
   for (const id of fields) if (id !== 'uiLang' && saved[id] != null) $(id).value = saved[id];
@@ -37,9 +41,9 @@ async function save() {
   const values = Object.fromEntries(fields.map(id => [id, $(id).value.trim()]));
   languagePair(values);
   if (!values.localModel || !values.geminiModel) throw Error(t('Completa los nombres de modelos.'));
-  await chrome.storage.local.set({...values, reviewQuality:$('reviewQuality').checked});
+  await chrome.storage.local.set({...values, reviewQuality:$('reviewQuality').checked,privateMode:$('privateMode').checked});
   const key = $('key').value.trim();
-  if (key) {
+  if (key && !$('privateMode').checked && values.provider === 'gemini') {
     await chrome.storage.session.set({geminiKey:key});
     hasKey = true;
     $('key').value = '';
@@ -75,6 +79,20 @@ $('uiLang').onchange = async () => {
   catch (error) { status(error.message); }
 };
 $('provider').onchange = showProvider;
+$('privateMode').onchange = async () => {
+  const enabled = $('privateMode').checked;
+  showProvider();
+  try {
+    await chrome.storage.local.set({privateMode:enabled,provider:$('provider').value});
+    if (enabled) {
+      $('key').value = '';
+      hasKey = false;
+      localize();
+      await chrome.storage.session.remove('geminiKey');
+    }
+    status('Configuración guardada.');
+  } catch (e) { await load(); status(e.message); }
+};
 action('save', async () => { await save(); status('Configuración guardada.'); });
 action('test', async () => { await save(); status('Probando conexión…'); status(await job('test')); });
 action('clear', async () => {

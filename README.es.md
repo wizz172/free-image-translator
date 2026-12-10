@@ -32,7 +32,7 @@ Diseñado para navegadores de escritorio Chromium 116+ que implementen las API n
 
 ## Privacidad
 
-En el modo Ollama, las imágenes y textos se envían al servidor local `127.0.0.1:11434`. Usa un modelo de visión instalado localmente, no uno en la nube. Gemini envía el contenido seleccionado a la API de Google; revisa sus condiciones y privacidad. No publiques material confidencial ni claves al reportar problemas. Consulta [las notas de privacidad](docs/PRIVACY.md).
+**Modo privado** está activado de forma predeterminada. Procesa las capturas con Ollama local y descarta el texto y los trabajos privados al navegar. Para usar Gemini, desactiva el modo privado y selecciona el motor en línea. [Privacidad](docs/PRIVACY.md).
 
 ## Apoya el proyecto
 

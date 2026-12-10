@@ -1,6 +1,12 @@
 // Shared by the popup, service worker and isolated content script.
 globalThis.fitText = (() => {
   const english = {
+    "Modo privado": "Private mode",
+    "Solo Ollama local. Al cambiar de página se descartan las capturas, el texto y los trabajos pendientes.": "Local Ollama only. Leaving the page discards captures, text and pending jobs.",
+    "El modo privado requiere una sesión local.": "Private mode requires a local session.",
+    "La configuración cambió. Vuelve a traducir.": "Settings changed. Translate again.",
+    "Ollama no pudo confirmar que el modelo esté instalado localmente.": "Ollama could not confirm that the model is installed locally.",
+    "Error del motor de traducción.": "Translation engine error.",
     "Motor de traducción desconocido.": "Unknown translation engine.",
     "Traductor de imágenes": "Image Translator",
     "Idioma de la interfaz": "Interface language",

@@ -54,7 +54,7 @@ Selecciona **Idioma de la interfaz** para ver los controles en español o inglé
 | Cómic digital / webtoon | Paneles de arriba abajo. Los globos de cada panel siguen sus pistas visuales. |
 | Manhua | El modelo interpreta la edición. Puedes indicar izquierda a derecha, derecha a izquierda o vertical. |
 
-La dirección explícita tiene prioridad sobre el formato. Cada motor estima la secuencia de paneles y globos. **Leer texto** sigue esa secuencia y los globos conservan sus coordenadas. Una doble página, una composición irregular o un corte entre dos capturas pueden requerir revisión. En Ollama, abre **Diagnóstico de Ollama** en un bloque para comparar la escena descrita, el original, el borrador y el resultado revisado.
+La dirección explícita tiene prioridad sobre el formato. Cada motor estima la secuencia de paneles y globos. **Leer texto** sigue esa secuencia y los globos conservan sus coordenadas. Una doble página, una composición irregular o un corte entre dos capturas pueden requerir revisión. En Ollama, con el modo privado desactivado, abre **Diagnóstico de Ollama** en un bloque para comparar la escena descrita, el original, el borrador y el resultado revisado.
 
 ### Comparar modelos locales
 
@@ -75,9 +75,11 @@ Prueba ambos Qwen en las mismas tres páginas con igual dirección y revisión. 
 
 El modo completo procesa una imagen por operación, no todas las imágenes de un capítulo. Algunos visores dinámicos, iframes y páginas internas no admiten la captura. Los textos que cruzan secciones pueden quedar partidos o repetidos. Verifica los resultados importantes.
 
+**Modo privado** viene activado. Al pasar de página cancela el trabajo local y quita los resultados. También puedes pulsar **Quitar traducciones de esta página**. [Detalles de privacidad](PRIVACY.md).
+
 ## 6. Gemini opcional
 
-Si prefieres el motor en línea, crea una clave de [Google AI Studio](https://aistudio.google.com/apikey) y selecciona Gemini. Elige un modelo de visión disponible en tu proyecto, guarda y prueba. La disponibilidad y los límites gratuitos pueden cambiar; si activas facturación, pueden existir cobros. La clave se guarda durante la sesión del navegador. Las imágenes seleccionadas se envían a Google; consulta sus términos antes de utilizar contenido sensible. El uso de Ollama no requiere esta clave.
+Si prefieres el motor en línea, desactiva **Modo privado**, crea una clave de [Google AI Studio](https://aistudio.google.com/apikey) y selecciona Gemini. Elige un modelo de visión disponible en tu proyecto, guarda y prueba. La disponibilidad y los límites gratuitos pueden cambiar; si activas facturación, pueden existir cobros. La clave se guarda durante la sesión del navegador. Las imágenes seleccionadas se envían a Google; consulta sus términos antes de utilizar contenido sensible. El uso de Ollama no requiere esta clave.
 
 ## 7. Solución de problemas
 

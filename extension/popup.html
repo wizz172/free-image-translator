@@ -19,6 +19,8 @@ input[type=checkbox]{width:auto} .primary{background:#1659a6;color:white;border:
 <option value="default" data-ui>Según el formato</option><option value="rtl" data-ui>Derecha a izquierda</option>
 <option value="ltr" data-ui>Izquierda a derecha</option><option value="vertical" data-ui>De arriba abajo</option>
 </select></label>
+<label><input id="privateMode" type="checkbox" checked> <span data-ui>Modo privado</span></label>
+<small data-ui>Solo Ollama local. Al cambiar de página se descartan las capturas, el texto y los trabajos pendientes.</small>
 <label><span data-ui>Motor de traducción</span><select id="provider"><option value="local" data-ui>Ollama (local, sin clave)</option><option value="gemini" data-ui>Gemini (en línea)</option></select></label>
 <section id="local">
 <label><span data-ui>Modelo local</span><input id="localModel" list="localModels" value="qwen3-vl:4b-instruct"></label><datalist id="localModels"></datalist>
