@@ -33,11 +33,11 @@ Cuando aparezca `>>>`, escribe `Traduce al español: こんにちは`. Si respon
 Abre Free Image Translator, selecciona **Ollama (local, sin clave)** y pulsa **Probar conexión**. Si se conecta y encuentra el modelo, continúa con la elección de idiomas. Si aparece HTTP 403, configura el permiso en Windows con el generador incluido en el ZIP.
 
 1. En la extensión, pulsa **Configurar Ollama en Windows**. El generador muestra la dirección detectada en ese navegador y prepara los comandos.
-2. Pulsa **Copiar comandos**. Abre **PowerShell** desde Inicio, pega el texto y pulsa **Enter**. Los comandos añaden la dirección a la configuración de tu usuario y conservan los orígenes que ya estaban autorizados.
+2. Pulsa **Copiar comando**. Abre **PowerShell** desde Inicio y pega con **Ctrl+V** o con un clic derecho. Pulsa **Enter** una vez. Aunque el texto ocupe varios renglones en pantalla, se pega como una sola línea. Espera a ver **Permiso guardado. Reinicia Ollama.** El generador comprueba el permiso guardado y conserva los orígenes anteriores.
 3. Junto al reloj de Windows, haz clic derecho en el icono de Ollama y elige **Salir (Quit)**. Vuelve a abrir **Ollama** desde Inicio.
 4. En la extensión, pulsa **Probar conexión**. Después elige los idiomas, usa **Detectar modelos instalados**, selecciona tu modelo y pulsa **Guardar configuración**.
 
-También puedes abrir `extension/configurar-ollama.html` con doble clic en la carpeta descomprimida. En ese caso, copia el ID de Free Image Translator desde `brave://extensions/` con el modo de desarrollador activado y pégalo en el generador. En Chrome o Edge, la lista está en `chrome://extensions/` o `edge://extensions/`. Si el navegador bloquea el portapapeles, el generador selecciona los comandos para que pulses **Ctrl+C**.
+También puedes abrir `extension/configurar-ollama.html` con doble clic en la carpeta descomprimida. En ese caso, copia el ID de Free Image Translator desde `brave://extensions/` con el modo de desarrollador activado y pégalo en el generador. En Chrome o Edge, la lista está en `chrome://extensions/` o `edge://extensions/`. Si el navegador bloquea el portapapeles, el generador selecciona el comando para que pulses **Ctrl+C**.
 
 Si usas Ollama desde una terminal en lugar de la aplicación de la bandeja, cierra el servidor anterior y abre una **nueva** ventana de PowerShell desde Inicio. Ejecuta `ollama serve` y mantenla abierta mientras traduces.
 

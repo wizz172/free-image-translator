@@ -1,0 +1,21 @@
+name: Windows setup generator
+on:
+  push:
+    branches: [dev/contextual-dialogue]
+    paths:
+      - 'extension/configurar-ollama.js'
+      - 'tests/ollama-setup.test.cjs'
+      - '.github/workflows/windows-setup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  powershell-51:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tests/ollama-setup.test.cjs

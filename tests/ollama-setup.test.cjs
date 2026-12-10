@@ -32,6 +32,8 @@ test('The installed generator uses the current browser ID and copies the visible
   assert.equal(document.documentElement.lang,'en');
   await elements.copy.click();
   assert.equal(copied,elements.commands.value);
+  assert.doesNotMatch(copied,/[\r\n\x00-\x1f]/);
+  assert.match(copied,/Permission saved/);
   assert.ok(copied.includes("$origin = '"+origin+"'"));
   assert.match(copied,/\[Environment\]::SetEnvironmentVariable\(\$name, \(\$origins -join ','\), 'User'\)/);
   assert.match(elements.feedback.textContent,/copied/);
@@ -70,3 +72,61 @@ test('If clipboard access is unavailable, the commands can be copied manually',a
     assert.match(elements.feedback.textContent,/Ctrl\+C/);
   }
 });
+
+test('A clipboard refusal can still copy the complete selection using the browser copy command',async()=>{
+  const {document,elements} = open({installed:true,writeText:async()=>{throw Error('blocked');}});
+  let copied;
+  document.execCommand = name=>{
+    assert.equal(name,'copy');
+    assert.ok(elements.commands.focused && elements.commands.selected);
+    copied = elements.commands.value;
+    return true;
+  };
+  await elements.copy.click();
+  assert.equal(copied,elements.commands.value);
+  assert.match(elements.feedback.textContent,/Comando copiado/);
+});
+
+test('A delayed clipboard refusal cannot select or report success for a different address',async()=>{
+  let refuse;
+  const {elements} = open({writeText:()=>new Promise((_resolve,reject)=>{refuse=reject;})});
+  elements.address.value=id;
+  elements.address.input();
+  const pending=elements.copy.click();
+  elements.address.value='';
+  elements.address.input();
+  refuse(Error('blocked'));
+  await pending;
+  assert.equal(elements.feedback.textContent,'');
+  assert.ok(!elements.commands.selected);
+});
+
+test('Windows PowerShell 5.1 parses one pasted line and verifies an idempotent user setting',
+  {skip:process.platform!=='win32'},()=>{
+    const {spawnSync}=require('node:child_process');
+    const {randomUUID}=require('node:crypto');
+    const variable='FIT_SETUP_TEST_'+randomUUID().replaceAll('-','');
+    const previous='chrome-extension://'+'b'.repeat(32);
+    const {elements}=open({installed:true});
+    // Exercise the actual generated command against a disposable registry value.
+    const command=elements.commands.value.replace("'OLLAMA_ORIGINS'","'"+variable+"'");
+    assert.ok(command.includes(variable));
+    assert.doesNotMatch(command,/[\r\n]/);
+    const code=[
+      "$ErrorActionPreference='Stop'",
+      "if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'Expected Windows PowerShell 5.1' }",
+      'try {',
+      command,
+      "if ([Environment]::GetEnvironmentVariable('"+variable+"','User') -ne '"+origin+"') { throw 'Fresh setup failed' }",
+      "[Environment]::SetEnvironmentVariable('"+variable+"','"+previous+"','User')",
+      command,
+      command,
+      "if ([Environment]::GetEnvironmentVariable('"+variable+"','User') -ne '"+previous+","+origin+"') { throw 'Existing origins changed or duplicated' }",
+      "} finally { [Environment]::SetEnvironmentVariable('"+variable+"',$null,'User') }"
+    ].join('\r\n');
+    const run=spawnSync('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',code],
+      {encoding:'utf8',timeout:60000});
+    assert.ifError(run.error);
+    assert.equal(run.status,0,run.stderr);
+    assert.equal(run.stdout.split('Permiso guardado. Reinicia Ollama.').length-1,3);
+  });

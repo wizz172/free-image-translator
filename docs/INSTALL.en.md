@@ -35,11 +35,11 @@ Select **English** under **Idioma de la interfaz** to use the labels below.
 Open Free Image Translator, select **Ollama (local, no key)** and click **Test connection**. If it connects and finds the model, continue with language selection. If you see HTTP 403, use the generator included in the ZIP to grant access on Windows.
 
 1. In the extension, click **Set up Ollama on Windows**. The generator detects this browser’s extension address and prepares the commands.
-2. Click **Copy commands**. Open **PowerShell** from Start, paste the text and press **Enter**. The commands add the address to your user settings and preserve previously allowed origins.
+2. Click **Copy command**. Open **PowerShell** from Start and paste with **Ctrl+V** or a right-click. Press **Enter** once. The command pastes as a single line even if it wraps on screen. Wait for **Permission saved. Restart Ollama.** The command checks the saved permission and preserves previously allowed origins.
 3. Next to the Windows clock, right-click the Ollama icon and choose **Quit**. Open **Ollama** again from Start.
 4. In the extension, click **Test connection**. Then choose your languages, use **Detect installed models**, select your model and click **Save settings**.
 
-You can also double-click `extension/configurar-ollama.html` in the extracted folder. In that case, copy the Free Image Translator ID from `brave://extensions/` with Developer mode enabled and paste it into the generator. In Chrome or Edge, the list is at `chrome://extensions/` or `edge://extensions/`. If clipboard access is blocked, the generator selects the commands so you can press **Ctrl+C**.
+You can also double-click `extension/configurar-ollama.html` in the extracted folder. In that case, copy the Free Image Translator ID from `brave://extensions/` with Developer mode enabled and paste it into the generator. In Chrome or Edge, the list is at `chrome://extensions/` or `edge://extensions/`. If clipboard access is blocked, the generator selects the command so you can press **Ctrl+C**.
 
 If you normally run Ollama from a terminal instead of the tray app, stop the previous server and open a **new** PowerShell window from Start. Run `ollama serve` and leave it open while translating.
 

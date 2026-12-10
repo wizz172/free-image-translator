@@ -14,8 +14,8 @@ Instalación rápida / Quick installation:
 4. Activa modo de desarrollador / Enable developer mode.
 5. Cargar descomprimida / Load unpacked: selecciona esta carpeta / select this folder.
 6. Selecciona Ollama, los idiomas y guarda / Choose Ollama, languages and save.
-7. Si ves HTTP 403, pulsa «Configurar Ollama en Windows» y «Copiar comandos». Sigue los tres pasos del generador.
-   If you see HTTP 403, click “Set up Ollama on Windows” and “Copy commands”. Follow the three steps in the generator.
+7. Si ves HTTP 403, pulsa «Configurar Ollama en Windows» y «Copiar comando». Sigue los tres pasos del generador.
+   If you see HTTP 403, click “Set up Ollama on Windows” and “Copy command”. Follow the three steps in the generator.
    También puedes abrir configurar-ollama.html en esta carpeta / You can also open configurar-ollama.html in this folder.
 
 Interfaz: español o inglés / Interface: Spanish or English.
