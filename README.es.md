@@ -21,7 +21,7 @@
 1. Descarga o clona el repositorio y, si corresponde, descomprime el ZIP en una carpeta permanente.
 2. Instala [Ollama](https://ollama.com/download/windows) y ejecuta `ollama pull qwen3-vl:4b-instruct` en PowerShell.
 3. Abre `brave://extensions/`, `chrome://extensions/` o `edge://extensions/`. Activa el modo de desarrollador, pulsa **Cargar descomprimida** y elige la carpeta `extension` que contiene `manifest.json`.
-4. Abre la extensión, selecciona Ollama y los idiomas, guarda y prueba la conexión. Si aparece HTTP 403, sigue la [guía de instalación](docs/INSTALL.es.md) para autorizar únicamente el origen de tu extensión.
+4. Abre la extensión, selecciona Ollama y los idiomas, guarda y prueba la conexión. Si aparece HTTP 403, pulsa **Configurar Ollama en Windows** y sigue los pasos del generador. [Guía de instalación](docs/INSTALL.es.md).
 5. En la página de lectura, pulsa **Traducir imagen completa**. Mantén la pestaña activa durante la captura por secciones.
 
 Puedes elegir español o inglés en **Idioma de la interfaz**. **Formato de la obra** y **Sentido de lectura** se aplican al original, con independencia del idioma de destino. No requiere una clave de OpenAI.

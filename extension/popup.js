@@ -6,6 +6,7 @@ let hasKey = false;
 
 function localize() {
   document.documentElement.lang = $('uiLang').value;
+  $('setup').href = 'configurar-ollama.html?lang=' + $('uiLang').value;
   for (const [el, original] of labels) el.textContent = t(original);
   for (const id of ['sourceLang','targetLang']) {
     const select = $(id);

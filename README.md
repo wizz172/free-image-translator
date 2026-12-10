@@ -21,7 +21,7 @@
 1. Download or clone this repository, then extract it to a permanent folder if needed.
 2. Install [Ollama](https://ollama.com/download/windows) and run `ollama pull qwen3-vl:4b-instruct` in PowerShell.
 3. Open `brave://extensions/`, `chrome://extensions/`, or `edge://extensions/`. Enable Developer mode, choose **Load unpacked**, and select the `extension` folder containing `manifest.json`.
-4. Open the extension, select Ollama and your languages, save settings and test the connection. If HTTP 403 occurs, follow the [installation guide](docs/INSTALL.en.md) to authorize only this extension's origin.
+4. Open the extension, select Ollama and your languages, save settings and test the connection. If HTTP 403 occurs, click **Set up Ollama on Windows** and follow the generator’s steps. [Installation guide](docs/INSTALL.en.md).
 5. On a page with an image, choose **Traducir imagen completa** (Translate full image). Keep the tab active while capturing sections.
 
 Choose English or Spanish under **Interface language**. **Publication format** and **Reading direction** describe the original artwork independently of the translation language. No OpenAI API key is needed.

@@ -32,18 +32,16 @@ Select **English** under **Idioma de la interfaz** to use the labels below.
 
 ## 4. Configure Ollama
 
-Open the extension and select **Ollama (local, sin clave)** (local, no key), the source language and the target language. Choose **Detectar modelos instalados** (Detect installed models), select `qwen3-vl:4b-instruct`, click **Guardar configuración** (Save settings) and **Probar conexión** (Test connection). This checks model discovery, not image inference.
+Open Free Image Translator, select **Ollama (local, no key)** and click **Test connection**. If it connects and finds the model, continue with language selection. If you see HTTP 403, use the generator included in the ZIP to grant access on Windows.
 
-If translation returns HTTP 403, allow the exact origin displayed below `OLLAMA_ORIGINS` in the extension. Quit Ollama completely from the Windows system tray. Replace `YOUR_EXTENSION_ID` with the actual 32-letter ID:
+1. In the extension, click **Set up Ollama on Windows**. The generator detects this browser’s extension address and prepares the commands.
+2. Click **Copy commands**. Open **PowerShell** from Start, paste the text and press **Enter**. The commands add the address to your user settings and preserve previously allowed origins.
+3. Next to the Windows clock, right-click the Ollama icon and choose **Quit**. Open **Ollama** again from Start.
+4. In the extension, click **Test connection**. Then choose your languages, use **Detect installed models**, select your model and click **Save settings**.
 
-```powershell
-$origin = 'chrome-extension://YOUR_EXTENSION_ID'
-setx OLLAMA_ORIGINS $origin
-$env:OLLAMA_ORIGINS = $origin
-ollama serve
-```
+You can also double-click `extension/configurar-ollama.html` in the extracted folder. In that case, copy the Free Image Translator ID from `brave://extensions/` with Developer mode enabled and paste it into the generator. In Chrome or Edge, the list is at `chrome://extensions/` or `edge://extensions/`. If clipboard access is blocked, the generator selects the commands so you can press **Ctrl+C**.
 
-Keep PowerShell open when using `ollama serve`. If the port is already in use, quit the existing Ollama instance rather than starting a second server. `setx` persists the setting for future processes and can overwrite a custom list; preserve any other necessary trusted origins in a comma-separated list. To use the tray application later, you may need to sign out of Windows and sign in again so it inherits the change. Do not allow all origins or expose port 11434 to the internet.
+If you normally run Ollama from a terminal instead of the tray app, stop the previous server and open a **new** PowerShell window from Start. Run `ollama serve` and leave it open while translating.
 
 ### Publication format and reading order
 

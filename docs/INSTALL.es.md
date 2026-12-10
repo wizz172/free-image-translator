@@ -30,18 +30,16 @@ Cuando aparezca `>>>`, escribe `Traduce al español: こんにちは`. Si respon
 
 ## 4. Configurar Ollama
 
-Abre la extensión, selecciona **Ollama (local, sin clave)**, origen y destino (por ejemplo, japonés y español). Pulsa **Detectar modelos instalados**, verifica `qwen3-vl:4b-instruct`, guarda y pulsa **Probar conexión**. La prueba comprueba la lista de modelos, no la inferencia de imágenes.
+Abre Free Image Translator, selecciona **Ollama (local, sin clave)** y pulsa **Probar conexión**. Si se conecta y encuentra el modelo, continúa con la elección de idiomas. Si aparece HTTP 403, configura el permiso en Windows con el generador incluido en el ZIP.
 
-Si falla una traducción con HTTP 403, autoriza el origen exacto que se muestra bajo `OLLAMA_ORIGINS` en la extensión. Cierra Ollama completamente desde la bandeja del sistema. Sustituye el marcador `ID_DE_TU_EXTENSION` por el identificador real de 32 letras:
+1. En la extensión, pulsa **Configurar Ollama en Windows**. El generador muestra la dirección detectada en ese navegador y prepara los comandos.
+2. Pulsa **Copiar comandos**. Abre **PowerShell** desde Inicio, pega el texto y pulsa **Enter**. Los comandos añaden la dirección a la configuración de tu usuario y conservan los orígenes que ya estaban autorizados.
+3. Junto al reloj de Windows, haz clic derecho en el icono de Ollama y elige **Salir (Quit)**. Vuelve a abrir **Ollama** desde Inicio.
+4. En la extensión, pulsa **Probar conexión**. Después elige los idiomas, usa **Detectar modelos instalados**, selecciona tu modelo y pulsa **Guardar configuración**.
 
-```powershell
-$origin = 'chrome-extension://ID_DE_TU_EXTENSION'
-setx OLLAMA_ORIGINS $origin
-$env:OLLAMA_ORIGINS = $origin
-ollama serve
-```
+También puedes abrir `extension/configurar-ollama.html` con doble clic en la carpeta descomprimida. En ese caso, copia el ID de Free Image Translator desde `brave://extensions/` con el modo de desarrollador activado y pégalo en el generador. En Chrome o Edge, la lista está en `chrome://extensions/` o `edge://extensions/`. Si el navegador bloquea el portapapeles, el generador selecciona los comandos para que pulses **Ctrl+C**.
 
-Deja PowerShell abierto si usas `ollama serve`. Si aparece «address already in use», cierra la instancia existente de Ollama (no ejecutes dos servidores). `setx` conserva el valor para procesos futuros y puede reemplazar una lista personalizada anterior; si ya autorizaste otros orígenes, conserva únicamente los que necesites, separados por comas. Para iniciar Ollama desde la bandeja en el futuro, puede ser necesario cerrar sesión en Windows y volver a entrar para que herede el cambio. No autorices todos los orígenes ni expongas el puerto 11434 a Internet.
+Si usas Ollama desde una terminal en lugar de la aplicación de la bandeja, cierra el servidor anterior y abre una **nueva** ventana de PowerShell desde Inicio. Ejecuta `ollama serve` y mantenla abierta mientras traduces.
 
 ### Formato y orden de lectura
 

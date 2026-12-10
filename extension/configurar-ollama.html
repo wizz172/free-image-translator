@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurar Ollama · Free Image Translator</title>
+  <link rel="stylesheet" href="configurar-ollama.css">
+  <script src="configurar-ollama.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span>Free Image Translator</span>
+      <label><span data-en="Language">Idioma</span>
+        <select id="language"><option value="es">Español</option><option value="en">English</option></select>
+      </label>
+    </header>
+    <h1 data-en="Connect to Ollama">Conectar con Ollama</h1>
+    <p class="intro" data-en="Allow this extension to use the Ollama installed on your Windows PC.">Autoriza esta extensión para usar el Ollama instalado en tu equipo con Windows.</p>
+
+    <section class="generator" aria-labelledby="origin-label">
+      <label id="origin-label" for="address" data-en="Your extension address">Dirección de tu extensión</label>
+      <input id="address" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="address-help validation">
+      <p id="address-help" class="hint"></p>
+      <p id="validation" class="error" role="status"></p>
+
+      <label for="commands" data-en="PowerShell commands">Comandos para PowerShell</label>
+      <textarea id="commands" rows="9" readonly spellcheck="false"></textarea>
+      <button id="copy" type="button" disabled data-en="Copy commands">Copiar comandos</button>
+      <p id="feedback" role="status"></p>
+    </section>
+
+    <h2 data-en="Finish setup in Windows">Termina la configuración en Windows</h2>
+    <ol>
+      <li data-en="Click Copy commands. Open PowerShell from Start, paste the commands and press Enter.">Pulsa Copiar comandos. Abre PowerShell desde Inicio, pega los comandos y pulsa Enter.</li>
+      <li data-en="Next to the Windows clock, right-click the Ollama icon and choose Quit. Open Ollama again from Start.">Junto al reloj de Windows, haz clic derecho en el icono de Ollama y elige Salir (Quit). Vuelve a abrir Ollama desde Inicio.</li>
+      <li data-en="Open Free Image Translator in your browser and click Test connection.">Abre Free Image Translator en el navegador y pulsa Probar conexión.</li>
+    </ol>
+  </main>
+</body>
+</html>
