@@ -32,6 +32,8 @@ Diseñado para navegadores de escritorio Chromium 116+ que implementen las API n
 
 ## Privacidad
 
+El globo turquesa indica modo estándar. El globo violeta con gafas indica modo privado. Al pasar el puntero sobre el icono de la barra, aparece el nombre del modo.
+
 **Modo privado** está activado de forma predeterminada. Procesa las capturas con Ollama local y descarta el texto y los trabajos privados al navegar. Para usar Gemini, desactiva el modo privado y selecciona el motor en línea. [Privacidad](docs/PRIVACY.md).
 
 ## Apoya el proyecto

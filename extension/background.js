@@ -11,11 +11,29 @@ async function config() {
   return c;
 }
 chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'});
+// Apply changes in order so a slow icon load cannot restore a previous mode.
+let toolbarUpdate = Promise.resolve();
+function refreshToolbar() {
+  toolbarUpdate = toolbarUpdate.catch(() => {}).then(async () => {
+    const {privateMode,uiLang} = await chrome.storage.local.get(['privateMode','uiLang']);
+    const isPrivate = privateMode !== false;
+    const mode = isPrivate ? 'private' : 'standard';
+    const path = Object.fromEntries([16,24,32,48].map(size => [size, 'icons/' + mode + '-' + size + '.png']));
+    const label = fitText(uiLang, isPrivate ? 'Modo privado' : 'Modo estándar');
+    await Promise.all([
+      chrome.action.setIcon({path}),
+      chrome.action.setTitle({title:'Free Image Translator · ' + label})
+    ]);
+  });
+  return toolbarUpdate;
+}
+chrome.runtime.onStartup.addListener(refreshToolbar);
 chrome.runtime.onInstalled.addListener(async () => {
   const {uiLang} = await chrome.storage.local.get('uiLang');
   chrome.contextMenus.removeAll(() => chrome.contextMenus.create({
     id:'translate', title:fitText(uiLang,'Traducir imagen completa'), contexts:['image']
   }));
+  await refreshToolbar();
 });
 let generation = 0;
 const offscreenURL = chrome.runtime.getURL('offscreen.html');
@@ -37,10 +55,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.uiLang)
     chrome.contextMenus.update('translate', {title:fitText(changes.uiLang.newValue,'Traducir imagen completa')});
+  const toolbar = (changes.privateMode || changes.uiLang) ? refreshToolbar() : undefined;
   if (changes.privateMode && (changes.privateMode.oldValue !== false) !== (changes.privateMode.newValue !== false)) {
     generation++;
-    return resetSessions();
+    return Promise.all([resetSessions(),toolbar]);
   }
+  return toolbar;
 });
 async function start(tab,src,auto=false) {
   if (tab?.id == null) throw Error('No hay pestaña de lectura.');
@@ -116,3 +136,5 @@ chrome.runtime.onMessage.addListener((m,s,reply) => {
   handle(m,s).then(reply).catch(e=>reply({error:e.message}));
   return true;
 });
+
+refreshToolbar();

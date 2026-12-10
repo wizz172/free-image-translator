@@ -17,18 +17,18 @@ function load(files, globals) {
   return ctx;
 }
 function background(saved = {}) {
-  const injected=[],delivered=[],menus=[];
+  const injected=[],delivered=[],menus=[],icons=[],titles=[];
   let keyReads = 0;
-  const runtime={...runtimeBase(),onInstalled:listener(),onMessage:listener(),
+  const runtime={...runtimeBase(),onInstalled:listener(),onStartup:listener(),onMessage:listener(),
     getContexts:async()=>[],sendMessage:async m=>{delivered.push(m);return {ok:true};}};
-  const chrome={runtime,contextMenus:{onClicked:listener(),removeAll:fn=>fn(),
+  const chrome={runtime,action:{setIcon:async({path})=>icons.push(path),setTitle:async({title})=>titles.push(title)},contextMenus:{onClicked:listener(),removeAll:fn=>fn(),
     create:m=>menus.push(m),update:(id,m)=>menus.push(m)},
     scripting:{executeScript:async m=>{injected.push(m);return [{documentId:'document'}];}},
     tabs:{query:async()=>[{id:4}],sendMessage:async(id,m)=>delivered.push(m),captureVisibleTab:async()=>tile},
     storage:{local:{setAccessLevel:async()=>{},get:async()=>saved},session:{get:async()=>{keyReads++;return {geminiKey:'test-only'};}},onChanged:listener()},
     offscreen:{createDocument:async()=>{}}};
   const ctx=load(['background.js'],{chrome,crypto:require('node:crypto').webcrypto,console});
-  return {ctx,chrome,injected,delivered,menus,keyReads:()=>keyReads};
+  return {ctx,chrome,injected,delivered,menus,icons,titles,keyReads:()=>keyReads};
 }
 test('Menu, popup, capture and ordinary job routing retain saved preferences',async()=>{
   const {ctx,chrome,injected,delivered,menus}=background({uiLang:'en',format:'manhua',direction:'ltr',privateMode:false});
@@ -48,6 +48,42 @@ test('Menu, popup, capture and ordinary job routing retain saved preferences',as
   await assert.rejects(ctx.handle({type:'capture'},{...page,tab:{id:3,windowId:9}}),/lectura/);
   await ctx.handle({type:'clearTab'},popup);
   assert.equal(delivered.at(-1).type,'clear');
+});
+test('The toolbar uses the saved privacy setting, including the private default, and a localized title',async()=>{
+  const saved={};
+  const {chrome,icons,titles}=background(saved);
+  await chrome.runtime.onInstalled.fire();
+  assert.equal(icons.at(-1)[16],'icons/private-16.png');
+  assert.equal(titles.at(-1),'Free Image Translator · Modo privado');
+
+  Object.assign(saved,{privateMode:false,uiLang:'en'});
+  await chrome.storage.onChanged.fire({privateMode:{oldValue:true,newValue:false},uiLang:{newValue:'en'}},'local');
+  assert.equal(icons.at(-1)[32],'icons/standard-32.png');
+  assert.equal(titles.at(-1),'Free Image Translator · Standard mode');
+  await chrome.runtime.onStartup.fire();
+  assert.equal(icons.at(-1)[16],'icons/standard-16.png');
+
+  saved.privateMode=true;
+  await chrome.storage.onChanged.fire({privateMode:{oldValue:false,newValue:true}},'local');
+  assert.equal(icons.at(-1)[24],'icons/private-24.png');
+  assert.equal(titles.at(-1),'Free Image Translator · Private mode');
+});
+test('The two icon sets contain transparent PNGs in the declared sizes',()=>{
+  const manifest=JSON.parse(src('manifest.json'));
+  for (const mode of ['standard','private']) {
+    for (const size of [16,24,32,48,128]) {
+      const file='icons/'+mode+'-'+size+'.png';
+      const bytes=fs.readFileSync(path.join(__dirname,'../extension',file));
+      assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+      assert.equal(bytes.readUInt32BE(16),size);
+      assert.equal(bytes.readUInt32BE(20),size);
+      assert.equal(bytes[25],6);
+      if (mode==='standard') {
+        assert.equal(manifest.icons[size],file);
+        if (size<=48) assert.equal(manifest.action.default_icon[size],file);
+      }
+    }
+  }
 });
 test('Private is the migration default even with saved Gemini, and controls verify their caller',async()=>{
   const {ctx,delivered,keyReads}=background({provider:'gemini'});

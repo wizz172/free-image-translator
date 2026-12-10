@@ -18,11 +18,24 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/standard-16.png",
+      "24": "icons/standard-24.png",
+      "32": "icons/standard-32.png",
+      "48": "icons/standard-48.png"
+    }
   },
   "minimum_chrome_version": "116",
   "version_name": "2.8.0 beta · private mode",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:11434 https://generativelanguage.googleapis.com; worker-src 'self'"
+  },
+  "icons": {
+    "16": "icons/standard-16.png",
+    "24": "icons/standard-24.png",
+    "32": "icons/standard-32.png",
+    "48": "icons/standard-48.png",
+    "128": "icons/standard-128.png"
   }
 }

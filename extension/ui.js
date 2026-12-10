@@ -2,6 +2,7 @@
 globalThis.fitText = (() => {
   const english = {
     "Configurar Ollama en Windows": "Set up Ollama on Windows",
+    "Modo estándar": "Standard mode",
     "Modo privado": "Private mode",
     "Solo Ollama local. Al cambiar de página se descartan las capturas, el texto y los trabajos pendientes.": "Local Ollama only. Leaving the page discards captures, text and pending jobs.",
     "El modo privado requiere una sesión local.": "Private mode requires a local session.",

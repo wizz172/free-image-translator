@@ -32,6 +32,8 @@ Designed for desktop Chromium 116+ with the required extension APIs. The maintai
 
 ## Privacy
 
+The turquoise speech bubble indicates standard mode. The violet bubble with sunglasses indicates private mode. Hover over the toolbar icon to read the current mode.
+
 **Private mode** is on by default. It processes captures using local Ollama and discards text and private jobs when you navigate away. To use Gemini, disable private mode and select the online engine. [Privacy details](docs/PRIVACY.md).
 
 ## Support the project

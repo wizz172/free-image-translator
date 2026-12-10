@@ -3,11 +3,11 @@
 <style>
 body{font:14px system-ui;width:340px;padding:12px;color:#202124} label,small{display:block} small{color:#555}
 input,select,button{box-sizing:border-box;width:100%;padding:7px;margin:4px 0}
-button{cursor:pointer} h2{margin:0 0 8px} code,#status{overflow-wrap:anywhere} code{font-size:11px}
+button{cursor:pointer} h2{margin:0 0 8px} #modeIcon{vertical-align:middle;margin-right:3px} code,#status{overflow-wrap:anywhere} code{font-size:11px}
 input[type=checkbox]{width:auto} .primary{background:#1659a6;color:white;border:0;border-radius:5px}
 </style></head>
 <body>
-<h2><span data-ui>Traductor de imágenes</span> · 2.8 beta</h2>
+<h2><img id="modeIcon" src="icons/standard-32.png" width="24" height="24" alt=""> <span data-ui>Traductor de imágenes</span> · 2.8 beta</h2>
 <label><span data-ui>Idioma de la interfaz</span><select id="uiLang"><option value="es">Español</option><option value="en">English</option></select></label>
 <label><span data-ui>Idioma de origen</span><select id="sourceLang"></select></label>
 <label><span data-ui>Idioma de destino</span><select id="targetLang"></select></label>

@@ -22,6 +22,7 @@ function localize() {
 }
 function showProvider() {
   const privateMode = $('privateMode').checked;
+  $('modeIcon').src = privateMode ? 'icons/private-48.png' : 'icons/standard-48.png';
   $('provider').disabled = privateMode;
   if (privateMode) $('provider').value = 'local';
   $('local').hidden = $('provider').value !== 'local';
