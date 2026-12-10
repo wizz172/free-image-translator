@@ -67,7 +67,7 @@ Prueba ambos Qwen en las mismas tres páginas con igual dirección y revisión. 
 - **Traducir imagen completa:** detecta una imagen visible y procesa toda la imagen. Si está bloqueada para lectura directa, realiza capturas desplazándose por secciones; mantén la pestaña activa y no muevas ni cambies el tamaño de la ventana durante la captura. Esc permite cancelar el desplazamiento. Límite de 60 secciones.
 - **Seleccionar región visible:** arrastra el ratón sobre el texto que quieras traducir. Esc cancela la selección.
 - **Clic derecho > Traducir imagen completa:** selecciona una imagen concreta cuando el navegador lo permita.
-- **Original:** alterna el texto original y la traducción. **Leer texto:** abre los diálogos, con transcripción original en Ollama. **Colocar/Reubicar:** marca el globo manualmente si el modelo no identificó bien su posición. **×:** cierra la capa.
+- **Original:** alterna el texto original y la traducción. **Leer texto:** abre los diálogos, con transcripción original en Ollama. Si ves «por colocar», ahí encontrarás los bloques cuya posición es dudosa o cuyo texto se superpondría a otro. **Colocar/Reubicar:** marca el globo manualmente si el modelo no identificó bien su posición. **×:** cierra la capa.
 - **Quitar traducciones de esta página:** borra la capa si queda texto de una imagen anterior. La versión 2.7 también intenta limpiar automáticamente al cambiar la URL o la imagen detectada.
 - **Revisar traducción para mayor calidad:** activado por defecto en Ollama; mejora potencialmente la coherencia a cambio de más tiempo.
 

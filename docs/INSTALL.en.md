@@ -75,7 +75,7 @@ Compare both Qwen sizes on the same three pages with identical reading direction
 | Revisar traducción para mayor calidad | Optional extra quality review in Ollama, enabled by default. |
 | Original | Toggle original and translated overlays. |
 | Leer texto | Reading panel; includes source transcription in Ollama mode. |
-| Colocar / Reubicar | Manually place or reposition a translated block. |
+| Colocar / Reubicar | Manually place or reposition a translated block. A “to place” count on **Read text** indicates blocks with uncertain positions or insufficient space. |
 | Quitar traducciones de esta página | Remove translations from the current page. |
 | × | Close the overlay. |
 

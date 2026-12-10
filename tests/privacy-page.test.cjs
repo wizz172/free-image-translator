@@ -12,6 +12,8 @@ function reader() {
       append(...nodes){ for (const n of nodes) {n.isConnected=true;this.children.push(n);} },
       replaceChildren(){this.children=[];}, remove(){this.isConnected=false;},
       attachShadow(){return this.shadow=node();},
+      get firstElementChild(){return this.children[0];},
+      getBoundingClientRect(){return {left:24,top:30,right:84,bottom:50,width:60,height:20};},
       getContext(){return {drawImage(){}};}, toDataURL(){return 'data:image/png;base64,YWJj';}};
   }
   const img={naturalWidth:300,naturalHeight:300,isConnected:true,currentSrc:'page1.png',
@@ -65,4 +67,31 @@ test('A translated private page clears its overlay, including the closed shadow 
   r.navigate();
   assert.equal(root.isConnected,false);
   assert.equal(root.shadow.children.length,0);
+});
+
+test('Conflicting labels stay available in Read text without covering the page or stacking status messages',async()=>{
+  const r=reader(),p=await r.start();
+  const box={x:100,y:100,w:180,h:100};
+  p.onMessage.fire({result:{blocks:[{...box,text:'First line'},{...box,text:'Second line'}]}});
+  await tick();
+  const root=r.document.body.children.find(el=>el.shadow);
+  const [layer,controls]=root.shadow.children;
+  assert.equal(layer.children.filter(n=>n.isConnected).length,1);
+  assert.equal(root.shadow.children.length,2); // The reader is opened explicitly.
+  assert.match(controls.children[1].textContent,/1 por colocar/);
+  assert.equal(r.document.documentElement.children.filter(n=>n.isConnected).length,1);
+  controls.children[1].onclick();
+  const panel=root.shadow.children.at(-1);
+  assert.equal(panel.children.at(-1).children[0].textContent,'Second line');
+  assert.equal(panel.children.at(-1).children.at(-1).textContent,'Colocar');
+});
+
+test('Repeated lines in a single tile remain separate reader entries when OCR coordinates coincide',async()=>{
+  const r=reader(),p=await r.start();
+  const line={text:'Yes.',original:'はい',x:100,y:100,w:180,h:100};
+  p.onMessage.fire({result:{blocks:[line,line]}});
+  await tick();
+  const shadow=r.document.body.children.find(el=>el.shadow).shadow;
+  const controls=shadow.children[1];controls.children[1].onclick();
+  assert.equal(shadow.children.at(-1).children.length,4); // Close, instructions, two entries.
 });

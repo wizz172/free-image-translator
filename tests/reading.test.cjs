@@ -74,18 +74,64 @@ test('Gemini: reading preferences reach vision request, sorted results keep geom
   const r=await e.translate({...settings,provider:'gemini',format:'webcomic',direction:'vertical'},tile,[]);
   assert.deepEqual(Array.from(r.blocks,b=>[b.text,b.x]),[['First',700],['Second',100],['Third',750]]);
 });
-test('Three linked bubbles share an utterance; replies and panel boundaries start a new one',()=>{
-  const e=engine();
-  const inputs=['Ven,','mira','esto','Vale','Aquí'].map((text,i)=>({
-    text,panel:i<4?1:2,sequence:i<4?i+1:1,continuesPrevious:i!==3,x:i*10,y:0,w:10,h:10
-  }));
-  const units=e.translationUnits(inputs,{from:'es',to:'en'});
-  assert.deepEqual(Array.from(units,u=>u.text),['Ven, mira esto','Vale','Aquí']);
-  const positions=e.placeTranslations([{...units[0],text:'Come, look at this.',original:units[0].text}]);
-  assert.deepEqual(Array.from(positions,b=>b.x),[0,10,20]);
-  assert.equal(positions.map(b=>b.text).join(' '),'Come, look at this.');
+test('Adjacent speech, a caption and a reply keep separate IDs and anchors through both translation passes',async()=>{
+  const e=engine(), reads=[];
+  e.request=async()=>({models:[{name:'vision'}]});
+  const input=[
+    {...right,text:'ほら',kind:'speech'}, {...left,text:'持ってみて',kind:'speech',continues_previous:true},
+    {panel:1,sequence:3,bbox_2d:[250,310,590,375],text:'春の日',kind:'caption',continues_previous:true},
+    {...below,text:'本当に？',kind:'speech'}
+  ];
+  const translations=['Mira,','prueba a sostenerlo.','Un día de primavera','¿En serio?'];
+  e.localChat=async (_c,m,schema)=>{
+    if (schema.properties.scene) return JSON.stringify({blocks:input,scene:'A person holds a parcel.'});
+    const items=JSON.parse(m.at(-1).content.split('\n').at(-1));reads.push(items);
+    return JSON.stringify({translations:items.map(({id})=>({id,translation:translations[id]})).reverse()});
+  };
+  const result=await e.translate(settings,tile,[]);
+  for (const items of reads) {
+    assert.deepEqual(items.map(b=>b.original),input.map(b=>b.text));
+    assert.equal(items[1].continues_previous,true);
+    assert.equal(items[2].kind,'caption');
+  }
+  assert.equal(reads.length,2);
+  assert.deepEqual(Array.from(result.blocks,b=>[b.text,b.x,b.trace.source]),
+    input.map((b,i)=>[translations[i],b.bbox_2d[0],b.text]));
 });
-
+test('A panel-sized OCR reading is split after one visual retry and only the corrected reading is cached',async()=>{
+  const e=engine(), pair={from:'ja',source:'Japanese'};
+  const caption={panel:1,sequence:3,text:'春の日',bbox_2d:[250,310,590,375],kind:'caption'};
+  const merged={panel:1,sequence:1,text:right.text+left.text+caption.text,bbox_2d:[45,70,950,430]};
+  const replies=[[merged,below],[right,left,caption,below]];
+  let calls=0;
+  e.localChat=async()=>JSON.stringify({blocks:replies[calls++],scene:'page'});
+  const r=await e.recognizeText(settings,'test-image',pair);
+  assert.deepEqual(Array.from(r.blocks,b=>b.x),[700,100,250,750]);
+  await e.recognizeText(settings,'test-image',pair);
+  assert.equal(calls,2);
+});
+test('An incomplete visual retry retains all first-pass text, leaves doubtful bounds unplaced, and is not cached',async()=>{
+  const e=engine(), pair={from:'ja',source:'Japanese'};
+  const bad={...right,bbox_2d:[100,100,850,510]};
+  let calls=0;
+  e.localChat=async()=>JSON.stringify({blocks:++calls%2 ? [bad,below] : [below]});
+  const r=await e.recognizeText(settings,'test-image',pair);
+  assert.deepEqual(Array.from(r.blocks,b=>[b.text,b.w]),[[right.text,0],[below.text,50]]);
+  assert.equal(calls,2);
+  assert.equal(vm.runInContext('ocrCache.size',e),0);
+});
+test('Overlapping OCR boxes receive at most one retry, including in private mode',async()=>{
+  const e=engine();
+  let calls=0;
+  e.localChat=async()=>{
+    if (++calls===2) throw Error('layout read failed');
+    return JSON.stringify({blocks:[right,{...left,bbox_2d:[700,110,790,248]}]});
+  };
+  const r=await e.recognizeText({...settings,privateMode:true},'test-image',{from:'ja',source:'Japanese'});
+  assert.equal(calls,2);
+  assert.deepEqual(Array.from(r.blocks,b=>[b.text,b.w]),[[right.text,0],[left.text,0]]);
+  assert.equal(vm.runInContext('ocrCache.size',e),0);
+});
 test('Private OCR is ephemeral, hides drafts and refuses remote aliases before uploading an image', async () => {
   const e=engine();
   const config={...settings, privateMode:true, reviewQuality:false};
@@ -122,4 +168,18 @@ test('Network calls accept fixed endpoints only and never follow redirects or se
   await assert.rejects(e.request('http://127.0.0.1:11434/anything',{},'local'),/inválida/);
   await assert.rejects(e.request('https://example.org',{},'local'),/inválida/);
   assert.equal(calls,1);
+});
+
+test('Clear side-by-side speech follows the selected direction without moving a caption or an anchor',()=>{
+  const e=engine();
+  const sample=[
+    {text:'A',kind:'speech',panel:1,sequence:1,x:20,y:10,w:50,h:100},
+    {text:'B',kind:'speech',panel:1,sequence:2,x:400,y:35,w:50,h:90,continuesPrevious:true},
+    {text:'C',kind:'caption',panel:1,sequence:3,x:250,y:35,w:40,h:80},
+    {text:'D',kind:'speech',panel:2,sequence:1,x:700,y:500,w:55,h:50}
+  ];
+  const sorted=e.applyReadingOrder(sample,{format:'manga',direction:'default'});
+  assert.deepEqual(Array.from(sorted,b=>[b.text,b.x,b.sequence]),[['B',400,1],['A',20,2],['C',250,3],['D',700,1]]);
+  assert.equal(sorted[0].continuesPrevious,false);
+  assert.deepEqual(Array.from(e.applyReadingOrder(sample,{direction:'ltr'}),b=>b.text),['A','B','C','D']);
 });
