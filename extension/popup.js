@@ -12,7 +12,7 @@ function localize() {
     const select = $(id);
     const current = select.value || (id === 'sourceLang' ? 'ja' : 'es');
     select.replaceChildren();
-    if (id === 'sourceLang') select.add(new Option(t('Detectar automáticamente'), 'auto'));
+    if (id === 'sourceLang') select.add(new Option(t('Automático'), 'auto'));
     for (const [code, names] of Object.entries(LANGUAGES)) {
       select.add(new Option(names[$('uiLang').value === 'en' ? 1 : 0], code));
     }
@@ -22,10 +22,13 @@ function localize() {
 }
 function showProvider() {
   const privateMode = $('privateMode').checked;
+  $('privacyHint').hidden=!privateMode;
   $('modeIcon').src = privateMode ? 'icons/private-48.png' : 'icons/standard-48.png';
   $('provider').disabled = privateMode;
   if (privateMode) $('provider').value = 'local';
   $('local').hidden = $('provider').value !== 'local';
+  engineLabel();
+  $('mode').hidden=$('local').hidden;
   $('gemini').hidden = $('provider').value !== 'gemini';
 }
 async function load() {
@@ -110,7 +113,7 @@ action('detect', async () => {
   const current = $('localModel').value.trim();
   const preferred = [current,'qwen3-vl:4b-instruct','qwen3-vl:8b-instruct'].find(n => names.includes(n))
     || names.find(n => /qwen3-vl|gemma3|llava|moondream|qwen2.5vl/i.test(n));
-  if (preferred) { $('localModel').value = preferred; await save(); }
+  if (preferred) { $('localModel').value = preferred; engineLabel(); await save(); }
   status(names.length ? t('Detectados: ') + names.join(', ') + (preferred ? t(' · Seleccionado: ') + preferred :
     t(' · Elige un modelo que admita imágenes.')) : 'No hay modelos locales instalados.');
 });
@@ -120,3 +123,75 @@ for (const id of ['auto','start']) action(id, async () => {
   window.close();
 });
 action('clearPage', async () => { await send({type:'clearTab'}); window.close(); });
+
+function engineLabel() {
+  $('quickTip').hidden=$('provider').value!=='local' || $('translationMode').value!=='fast';
+  $('engineName').textContent=$('provider').value==='local'
+    ? 'Ollama · '+$('localModel').value : 'Gemini · '+$('geminiModel').value;
+}
+$('translationMode').onchange=engineLabel;
+for(const id of ['localModel','geminiModel']) $(id).oninput=engineLabel;
+function displayReport(report,busy) {
+  $('empty').hidden=!!report;
+  $('summary').hidden=!report;
+  if(!report) {
+    $('summary').querySelectorAll('#run,#elapsed,#rate,#size,#gpu,#cpu,#phases').forEach(el=>el.textContent='');
+    $('empty').textContent=t(busy?'Traduciendo… Los tiempos aparecerán al terminar.':
+      'Traduce con Ollama y vuelve aquí en la misma pestaña. Los datos se borran al cambiar de página.');
+    return;
+  }
+  const number=n=>n.toLocaleString($('uiLang').value,{maximumFractionDigits:1,minimumFractionDigits:1});
+  const time=ms=>ms==null?'—':number(ms/1000)+' s';
+  const modes={agile:'Ágil',balanced:'Equilibrado',quality:'Máxima calidad',fast:'Rápido'};
+  $('run').textContent=(report.mixed?t('Varios modelos o modos'):report.model+' · '+t(modes[report.mode]||'Ollama'))+
+    (report.partial?' · '+t('Parcial'):'');
+  $('elapsed').textContent=time(report.elapsed);
+  $('rate').textContent=report.seconds>0?number(report.tokens/report.seconds)+' tok/s':'—';
+  const memory=report.mixed?null:report.memory;
+  $('track').hidden=!memory;
+  $('size').textContent=memory?number(memory.size/1073741824)+' GiB':t('Sin datos');
+  $('gpu').textContent=$('cpu').textContent='';
+  if(memory) {
+    const percent=100*memory.vram/memory.size;
+    $('track').firstElementChild.style.width=percent+'%';
+    $('gpu').textContent='GPU '+number(percent)+' %';
+    $('cpu').textContent='CPU '+number(100-percent)+' %';
+  }
+  $('phases').replaceChildren();
+  const names={combined:'Lectura y traducción',ocr:'Lectura de texto',check:'Verificación de globos',translate:'Traducción',review:'Revisión',load:'Carga del modelo'};
+  for(const [key,label] of Object.entries(names)) {
+    const ms=key==='load'?report.load:report.phases[key];
+    if(ms==null && key!=='load') continue;
+    const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');
+    row.className='line';
+    name.textContent=t(label);
+    value.textContent=time(ms);
+    row.append(name,value);
+    $('phases').append(row);
+  }
+}
+let pollTimer,revision=0;
+async function refreshReport() {
+  const version=++revision;
+  clearTimeout(pollTimer);
+  let data;
+  try {
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(tab?.id!=null) data=await chrome.tabs.sendMessage(tab.id,{type:'performance'},{frameId:0});
+  } catch { /* No translation on this page. */ }
+  if(version!==revision || $('speed').hidden) return;
+  displayReport(data?.report,data?.busy);
+  pollTimer=setTimeout(refreshReport,1000);
+}
+for(const button of document.querySelectorAll('nav button')) button.onclick=async()=>{
+  await ready;
+  const target=button.getAttribute('aria-controls');
+  for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',String(b===button));
+  for(const panel of document.querySelectorAll('main')) panel.hidden=panel.id!==target;
+  document.querySelector('footer').hidden=target==='speed';
+  status('');
+  clearTimeout(pollTimer);
+  revision++;
+  if(target==='speed') refreshReport();
+  else displayReport(null,false);
+};

@@ -37,7 +37,7 @@ Open Free Image Translator, select **Ollama (local, no key)** and click **Test c
 1. In the extension, click **Set up Ollama on Windows**. The generator detects this browser’s extension address and prepares the commands.
 2. Click **Copy command**. Open **PowerShell** from Start and paste with **Ctrl+V** or a right-click. Press **Enter** once. The command pastes as a single line even if it wraps on screen. Wait for **Permission saved. Restart Ollama.** The command checks the saved permission and preserves previously allowed origins.
 3. Next to the Windows clock, right-click the Ollama icon and choose **Quit**. Open **Ollama** again from Start.
-4. In the extension, click **Test connection**. Then choose your languages, use **Detect installed models**, select your model and click **Save settings**.
+4. Open **Settings** and click **Test connection**. Then choose your languages, use **Detect installed models**, select your model and click **Save settings**.
 
 You can also double-click `extension/configurar-ollama.html` in the extracted folder. In that case, copy the Free Image Translator ID from `brave://extensions/` with Developer mode enabled and paste it into the generator. In Chrome or Edge, the list is at `chrome://extensions/` or `edge://extensions/`. If clipboard access is blocked, the generator selects the command so you can press **Ctrl+C**.
 
@@ -45,7 +45,7 @@ If you normally run Ollama from a terminal instead of the tray app, stop the pre
 
 ### Publication format and reading order
 
-Choose **Interface language** to switch between Spanish and English. The language selection saves immediately. Select a format and direction, click **Save settings** and translate again. The artwork keeps its orientation.
+Choose **Settings → Interface language** to switch between Spanish and English. The language selection saves immediately. Select a format and direction, click **Save settings** and translate again. The artwork keeps its orientation.
 
 | Format | Suggested reading order |
 | --- | --- |
@@ -71,12 +71,12 @@ Compare both Qwen sizes on the same three pages with identical reading direction
 | Idioma de origen | Source language; auto-detection is available. |
 | Idioma de destino | Target language. |
 | Traducir imagen completa | Translate the entire detected image. |
-| Seleccionar región visible | Drag to select a visible region. |
+| Select area | Drag to select a visible region. |
 | Translation mode | Fast tries a combined reading and translation, falling back to Balanced on validation failure. Agile keeps balloon verification and reuses the scene description for translation. It uses the image if the description is missing or validation fails. Balanced reads first and then translates. Maximum quality adds a review and is the default. Earlier installations with review disabled start in Balanced. |
 | Original | Toggle original and translated overlays. |
 | Leer texto | Reading panel; includes source transcription in Ollama mode. |
 | Colocar / Reubicar | Manually place or reposition a translated block. A “to place” count on **Read text** indicates blocks with uncertain positions or insufficient space. |
-| Quitar traducciones de esta página | Remove translations from the current page. |
+| Clear translation | Remove translations from the current page. |
 | × | Close the overlay. |
 
 For detected vertical dialogue, the extension estimates the background under letter strokes using nearby colours. Use **Original** to compare. Open **Read text** to place uncertain lines manually.
@@ -85,7 +85,7 @@ Use **Traducir imagen completa** for tall manga pages and webtoons. When direct 
 
 One operation translates one image, not every image in a chapter. Some dynamic readers, internal scrolling containers, iframes and browser-internal pages may not support capture. Text crossing section boundaries may be duplicated or cut off. Positioning and translation accuracy are not guaranteed; use the reading panel or manual placement as needed. Version 2.7 also attempts to clear overlays on URL or detected image changes and ignores stale results.
 
-**Private mode** is on by default. Navigating away cancels private work and clears results. You can also use **Clear translations from this page**. [Privacy details](PRIVACY.md).
+**Private mode** is on by default. Navigating away cancels private work and clears results. You can also use **Clear translation**. [Privacy details](PRIVACY.md).
 
 ## 6. Optional Gemini backend
 
@@ -100,7 +100,7 @@ For online translation, turn off **Private mode**, create an API key at [Google 
 | Connection succeeds but translation fails | Inspect server logs and try a smaller region. |
 | Slow translation | Check `ollama ps`, try a small crop or disable extra review. |
 | Inaccurate positions | Open Leer texto and use Colocar/Reubicar. |
-| Old text remains after navigation | Use Quitar traducciones de esta página and refresh. |
+| Old text remains after navigation | Use Clear translation and refresh. |
 | Only visible area translated | Check whether the reader supports normal scrolling and keep the tab active. |
 
 To view the Windows Ollama application server log:
@@ -120,3 +120,10 @@ To update, replace the files in the same installed folder, reload the extension 
 Created by Wizz172 with assistance from ChatGPT (OpenAI). The extension is free; optional donations are welcome at [Ko-fi](https://ko-fi.com/wizz172).
 
 References: [Ollama FAQ](https://docs.ollama.com/faq), [Chromium extension installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world), [Qwen3-VL model](https://ollama.com/library/qwen3-vl).
+
+
+## Performance
+
+Use **Translate** to select the languages, layout and mode. **Settings** contains the interface language, engine, models and connection test. After translating with Ollama, reopen the extension on the same page and select **Performance**.
+
+The timer starts after capture. Stage times include retries and model loading. Fast mode combines reading and translation. Generation speed divides generated tokens by generation time. The GPU bar estimates the share of model memory in VRAM from the latest available sample. It does not measure GPU activity or identify a specific card. Missing measurements are unavailable, not zero.

@@ -215,3 +215,40 @@ test('Invalid fast output switches to a separate OCR and translation without a r
   assert.equal(calls,3);
   assert.equal(result.blocks[0].text,'Derecha');
 });
+
+test('Stream metrics use final counters and only memory of the active model', async()=>{
+  const e=engine(),calls=[];
+  Object.assign(e,{TextDecoder,AbortSignal});
+  e.fetch=async(url,init)=>{
+    calls.push(url);
+    if(url.endsWith('/ps')) return Response.json({models:[
+      {name:'other',size:500,size_vram:10},
+      {name:'vision:latest',size:400,size_vram:300}
+    ]});
+    assert.equal(init.onFirstToken,undefined);
+    return new Response([
+      {message:{content:'a'}},{message:{content:'b'}},
+      {done:true,load_duration:42000000,eval_count:20,eval_duration:500000000}
+    ].map(v=>JSON.stringify(v)).join('\n'));
+  };
+  const metrics={model:'vision',tokens:0,seconds:0,phases:{}};
+  for(const stage of ['ocr','check','translate','review']) {
+    assert.equal(await e.localChat({...settings,metrics},[],{},200,false,stage),'ab');
+  }
+  assert.equal(metrics.load,168);
+  assert.equal(metrics.tokens/metrics.seconds,40);
+  assert.equal(metrics.memory.vram,300);
+  assert.equal(metrics.memory.size,400);
+  assert.equal(calls.filter(x=>x.endsWith('/ps')).length,1);
+  assert.deepEqual(Object.keys(metrics.phases),['ocr','check','translate','review']);
+  assert.ok(!JSON.stringify(metrics).includes('other'));
+});
+test('No invented performance data on missing fields or offline memory API',async()=>{
+  const e=engine(),metrics={model:'vision',tokens:0,seconds:0,phases:{}};
+  e.request=async()=>{throw Error('unavailable')};
+  await e.sampleMemory(metrics);
+  e.measure(metrics,{load_duration:-1,eval_duration:0,eval_count:20});
+  assert.equal(metrics.load,undefined);
+  assert.equal(metrics.memory,undefined);
+  assert.equal(metrics.seconds,0);
+});

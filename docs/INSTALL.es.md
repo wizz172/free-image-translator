@@ -35,7 +35,7 @@ Abre Free Image Translator, selecciona **Ollama (local, sin clave)** y pulsa **P
 1. En la extensión, pulsa **Configurar Ollama en Windows**. El generador muestra la dirección detectada en ese navegador y prepara los comandos.
 2. Pulsa **Copiar comando**. Abre **PowerShell** desde Inicio y pega con **Ctrl+V** o con un clic derecho. Pulsa **Enter** una vez. Aunque el texto ocupe varios renglones en pantalla, se pega como una sola línea. Espera a ver **Permiso guardado. Reinicia Ollama.** El generador comprueba el permiso guardado y conserva los orígenes anteriores.
 3. Junto al reloj de Windows, haz clic derecho en el icono de Ollama y elige **Salir (Quit)**. Vuelve a abrir **Ollama** desde Inicio.
-4. En la extensión, pulsa **Probar conexión**. Después elige los idiomas, usa **Detectar modelos instalados**, selecciona tu modelo y pulsa **Guardar configuración**.
+4. En **Ajustes**, pulsa **Probar conexión**. Después elige los idiomas, usa **Detectar modelos instalados**, selecciona tu modelo y pulsa **Guardar configuración**.
 
 También puedes abrir `extension/configurar-ollama.html` con doble clic en la carpeta descomprimida. En ese caso, copia el ID de Free Image Translator desde `brave://extensions/` con el modo de desarrollador activado y pégalo en el generador. En Chrome o Edge, la lista está en `chrome://extensions/` o `edge://extensions/`. Si el navegador bloquea el portapapeles, el generador selecciona el comando para que pulses **Ctrl+C**.
 
@@ -43,7 +43,7 @@ Si usas Ollama desde una terminal en lugar de la aplicación de la bandeja, cier
 
 ### Formato y orden de lectura
 
-Selecciona **Idioma de la interfaz** para ver los controles en español o inglés. El cambio se guarda al elegirlo. Selecciona el formato y el sentido, pulsa **Guardar configuración** y vuelve a traducir. La imagen conserva su orientación.
+Selecciona **Ajustes → Idioma de la interfaz** para ver los controles en español o inglés. El cambio se guarda al elegirlo. Selecciona el formato y el sentido, pulsa **Guardar configuración** y vuelve a traducir. La imagen conserva su orientación.
 
 | Formato | Lectura sugerida |
 | --- | --- |
@@ -65,16 +65,16 @@ Prueba ambos Qwen en las mismas tres páginas con igual dirección y revisión. 
 ## 5. Traducir
 
 - **Traducir imagen completa:** detecta una imagen visible y procesa toda la imagen. Si está bloqueada para lectura directa, realiza capturas desplazándose por secciones; mantén la pestaña activa y no muevas ni cambies el tamaño de la ventana durante la captura. Esc permite cancelar el desplazamiento. Límite de 60 secciones.
-- **Seleccionar región visible:** arrastra el ratón sobre el texto que quieras traducir. Esc cancela la selección.
+- **Elegir región:** arrastra el ratón sobre el texto que quieras traducir. Esc cancela la selección.
 - **Clic derecho > Traducir imagen completa:** selecciona una imagen concreta cuando el navegador lo permita.
 - **Original:** alterna el texto original y la traducción. **Leer texto:** abre los diálogos, con transcripción original en Ollama. Si ves «por colocar», ahí encontrarás los bloques cuya posición es dudosa o cuyo texto se superpondría a otro. **Colocar/Reubicar:** marca el globo manualmente si el modelo no identificó bien su posición. **×:** cierra la capa.
-- **Quitar traducciones de esta página:** borra la capa si queda texto de una imagen anterior. La versión 2.7 también intenta limpiar automáticamente al cambiar la URL o la imagen detectada.
+- **Quitar traducción:** borra la capa si queda texto de una imagen anterior. La versión 2.7 también intenta limpiar automáticamente al cambiar la URL o la imagen detectada.
 - **Modo de traducción de Ollama**. Rápido intenta leer y traducir en una sola consulta y recurre a Equilibrado si falla la validación. Ágil conserva la verificación de globos y reutiliza la descripción de la escena para traducir. Si falta la descripción o falla la validación, vuelve a usar la imagen. Equilibrado reconoce el texto antes de traducirlo. Máxima calidad añade una revisión y es la opción inicial. Al actualizar, si habías desactivado la revisión se selecciona Equilibrado.
 - En los globos verticales detectados, la extensión estima el fondo bajo los caracteres con los colores cercanos. Pulsa **Original** para comparar. Si una posición es dudosa, abre **Leer texto** y pulsa **Colocar**.
 
 El modo completo procesa una imagen por operación, no todas las imágenes de un capítulo. Algunos visores dinámicos, iframes y páginas internas no admiten la captura. Los textos que cruzan secciones pueden quedar partidos o repetidos. Verifica los resultados importantes.
 
-**Modo privado** viene activado. Al pasar de página cancela el trabajo local y quita los resultados. También puedes pulsar **Quitar traducciones de esta página**. [Detalles de privacidad](PRIVACY.md).
+**Modo privado** viene activado. Al pasar de página cancela el trabajo local y quita los resultados. También puedes pulsar **Quitar traducción**. [Detalles de privacidad](PRIVACY.md).
 
 ## 6. Gemini opcional
 
@@ -89,7 +89,7 @@ Si prefieres el motor en línea, desactiva **Modo privado**, crea una clave de [
 | Conexión correcta, pero no traduce | Revisa el registro del servidor y prueba una región pequeña. |
 | Traducción lenta | Comprueba `ollama ps`; prueba un recorte pequeño o desactiva la revisión adicional. |
 | Coordenadas imprecisas | Usa Leer texto y Colocar/Reubicar. |
-| Texto de una página anterior | Usa Quitar traducciones de esta página y recarga la página. |
+| Texto de una página anterior | Usa Quitar traducción y recarga la página. |
 | Solo parte visible | Comprueba que el lector permite desplazamiento normal y mantén la pestaña activa. |
 
 Para consultar el registro de Ollama en Windows cuando se ejecuta desde la aplicación:
@@ -109,3 +109,10 @@ Para actualizar, copia los archivos de la nueva versión sobre la misma carpeta 
 Creado por Wizz172 con la asistencia de ChatGPT (OpenAI). El proyecto es gratuito y puedes apoyarlo voluntariamente en [Ko-fi](https://ko-fi.com/wizz172).
 
 Referencias: [Ollama FAQ](https://docs.ollama.com/faq), [documentación de instalación de extensiones de Chromium](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world), [modelo Qwen3-VL](https://ollama.com/library/qwen3-vl).
+
+
+## Rendimiento
+
+En **Traducir** elige los idiomas, el formato y el modo. En **Ajustes** encontrarás el idioma de la interfaz, el motor, los modelos y la prueba de conexión. Después de traducir con Ollama, vuelve a abrir la extensión en la misma página y pulsa **Rendimiento**.
+
+El cronómetro empieza tras la captura. Los tiempos de las etapas incluyen los reintentos y la carga del modelo. El modo rápido combina lectura y traducción. La velocidad se calcula dividiendo los tokens generados por el tiempo de generación. La barra de GPU estima la proporción de memoria del modelo en VRAM según la última muestra disponible. No identifica una tarjeta concreta ni mide la actividad de la GPU. Un guion indica que falta la medición.

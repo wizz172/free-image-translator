@@ -22,7 +22,7 @@ function reader() {
   const location={href:'https://example.org/chapter/1'};
   const windowEvents={}, navEvents={}, callbacks={}, ports=[], sent=[];
   const listener=()=>({addListener(fn){this.fire=fn;}});
-  const runtime={onMessage:listener(),sendMessage:async m=>{sent.push(m);return {ok:true};},
+  const runtime={id:'test',getURL:f=>'chrome-extension://test/'+f,onMessage:listener(),sendMessage:async m=>{sent.push(m);return {ok:true};},
     connect(){const port={onMessage:listener(),onDisconnect:listener(),postMessage(m){this.input=m;},
       disconnect(){this.closed=true;}};ports.push(port);return port;}};
   const window={navigation:{addEventListener:(k,f)=>{navEvents[k]=f;}},
@@ -38,7 +38,11 @@ function reader() {
     assert.ok(sent.every(m=>m.type==='preparePrivate' && !m.image));
     return ports.at(-1);
   }
-  return {document,start,ports,navigate(){location.href+='#next';navEvents.currententrychange();},
+  return {document,start,ports,metrics(url='chrome-extension://test/popup.html'){
+    let value;
+    runtime.onMessage.fire({type:'performance'},{id:'test',url},r=>{value=r;});
+    return value;
+  },navigate(){location.href+='#next';navEvents.currententrychange();},
     replace(){img.currentSrc+='-new';callbacks.mutate();},hide(){windowEvents.pagehide();},
     clear(){runtime.onMessage.fire({type:'clear'});}};
 }
@@ -111,4 +115,16 @@ test('A portrait page fits one vision job and keeps the soft lettering inside th
   assert.equal(body.hidden,true);
   controls.firstElementChild.onclick();
   assert.equal(body.hidden,false);
+});
+test('Only popup can retrieve anonymous timings, cleared on navigation',async()=>{
+  const page=reader(),port=await page.start();
+  port.onMessage.fire({result:{blocks:[],metrics:{model:'vision',mode:'agile',phases:{ocr:300},
+    tokens:12,seconds:0.5,load:20,text:'dialogue',image:'private pixels'}}});
+  await tick();
+  assert.equal(page.metrics().report.phases.ocr,300);
+  assert.ok(!JSON.stringify(page.metrics()).includes('dialogue'));
+  assert.ok(!JSON.stringify(page.metrics()).includes('pixels'));
+  assert.equal(page.metrics('https://example.org/'),undefined);
+  page.navigate();
+  assert.equal(page.metrics().report,null);
 });
