@@ -80,9 +80,9 @@ function measure(stats,j) {
   }
 }
 async function localChat(c,messages,format,num_predict,last=false,phase='ocr') {
-  // Reuse the runner only between consecutive steps of this private section.
+  // Allow brief reuse only between consecutive calls of one image translation.
   const session=c.privateMode && c.runner;
-  const keep_alive=c.privateMode ? (session && !last ? '10s' : 0) : '10m';
+  const keep_alive=c.privateMode ? (session && (!last || c.moreTiles===true) ? '10s' : 0) : '10m';
   if (session && keep_alive) session.pending=true;
   const stats=c.metrics;
   if (stats && phase==='ocr') stats.reads=(stats.reads??0)+1;

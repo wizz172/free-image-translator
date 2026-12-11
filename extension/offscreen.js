@@ -53,7 +53,8 @@ chrome.runtime.onConnect.addListener(port => {
       dedicated = new Worker('engine.js');
       dedicated.onmessage = ({data}) => finish(data.error ? {error:data.error} : {result:data.result});
       dedicated.onerror = () => finish({error:'Error del motor de traducción.'});
-      dedicated.postMessage({op:'translate',config,...input});
+      // Only a boolean hint about the next section, never a caller-supplied timeout.
+      dedicated.postMessage({op:'translate',config:{...config,moreTiles:message.moreTiles===true},...input});
     } catch (e) { finish({error:e.message}); }
   });
 });

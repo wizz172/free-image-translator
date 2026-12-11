@@ -128,3 +128,40 @@ test('Only popup can retrieve anonymous timings, cleared on navigation',async()=
   page.navigate();
   assert.equal(page.metrics().report,null);
 });
+test('Tall strips pass the continuation hint only before the last section',async()=>{
+  const r=reader();
+  Object.assign(r.document.images[0],{naturalWidth:800,naturalHeight:2400});
+  await r.start();
+  for (const more of [true,true,false]) {
+    const p=r.ports.at(-1);
+    assert.equal(p.input.moreTiles,more);
+    p.onMessage.fire({result:{blocks:[]}});
+    await tick();
+  }
+  assert.equal(r.ports.length,3);
+});
+
+test('Overlapping viewport captures form a single page with exact row coverage',async()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../extension/page.js'),'utf8');
+  const rows=[];
+  const ctx=vm.createContext({
+    check(){},Image:class {naturalWidth=800;naturalHeight=532;async decode(){}},
+    document:{createElement(){return {
+      getContext:()=>({drawImage(image,x,y,w,h,left,top,width,height){
+        for(let i=0;i<height;i++)rows.push(Math.round(Number(image.src)+y+h*i/height));
+      }}),toDataURL:()=>'data:image/png;base64,YWJj'
+    }}}
+  });
+  vm.runInContext(code.slice(code.indexOf('function fitsPage('),code.indexOf('async function directTiles(')),ctx);
+  const tiles=[0,425,597].map(y=>({image:String(y),y:y/1129,height:532/1129}));
+  const page={w:800,h:1129};
+  const result=await ctx.assemblePage(tiles,page,0);
+  assert.equal(result.length,1);
+  assert.equal(result[0].height,1);
+  assert.deepEqual(rows,Array.from({length:1129},(_,i)=>i));
+  assert.equal(await ctx.assemblePage(tiles,{w:800,h:4900},0),tiles);
+  const gap=[tiles[0],tiles[2]];
+  assert.equal(await ctx.assemblePage(gap,page,0),gap);
+  ctx.check=()=>{throw Error('cancelled')};
+  await assert.rejects(ctx.assemblePage(tiles,page,0),/cancelled/);
+});

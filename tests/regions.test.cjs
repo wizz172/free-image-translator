@@ -308,3 +308,11 @@ test('Columns from separate panels or with different letters remain independent'
     assert.equal(parts.length,2);
   }
 });
+test('Private long strips reuse the runner only until the final section',async()=>{
+  const e=engine(),calls=mockRunner(e);
+  for(const moreTiles of [true,false]) {
+    await e.translate({...config,moreTiles,translationMode:'quality'},'data:image/png;base64,YWJj',[]);
+  }
+  assert.deepEqual(calls.map(c=>c.keep_alive),[...Array(7).fill('10s'),0]);
+  assert.equal(vm.runInContext('ocrCache.size',e),0);
+});

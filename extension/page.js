@@ -31,7 +31,7 @@ new MutationObserver(inspectView).observe(document.documentElement,{subtree:true
 setInterval(inspectView,250);window.addEventListener('popstate',inspectView);window.addEventListener('hashchange',inspectView);window.addEventListener('pagehide',clearPage);
 window.navigation?.addEventListener('currententrychange',inspectView);
 const send=async m=>{const r=await chrome.runtime.sendMessage(m);if(!r)throw Error(t('Sin respuesta de la extensión. Recarga la página.'));if(r.error)throw Error(t(r.error));return r;};
-async function privateJob(image, token, context) {
+async function privateJob(image, token, context, moreTiles) {
   await send({type:'preparePrivate'});
   check(token);
   return new Promise((resolve,reject) => {
@@ -50,14 +50,58 @@ async function privateJob(image, token, context) {
     cancelJob = () => finish();
     port.onDisconnect.addListener(() => { void chrome.runtime.lastError; finish(); });
     port.onMessage.addListener(finish);
-    try { port.postMessage({image,context}); } catch { finish(); }
+    try { port.postMessage({image,context,moreTiles}); } catch { finish(); }
   });
 }
-async function job(op,image,token,context,privateMode){check(token);if(privateMode){const result=await privateJob(image,token,context);check(token);return result;}const {id}=await send({type:'job',op,image,context});for(let n=0;n<450;n++){await new Promise(r=>setTimeout(r,2000));check(token);const j=await send({type:'poll',id});check(token);if(j.error)throw Error(t(j.error));if(j.done)return j.result;}throw Error(t('El procesamiento superó el límite. Prueba una imagen más pequeña.'));}function el(tag,style,text){const e=document.createElement(tag);Object.assign(e.style,style);if(text)e.textContent=text;return e;}function toast(text,persistent=false){const e=el('div',{position:'fixed',top:'12px',right:'12px',zIndex:'2147483647',background:'#202124',color:'white',padding:'12px',maxWidth:'360px',font:'14px system-ui',borderRadius:'8px'},text);document.documentElement.append(e);notices.set(e,setTimeout(()=>{if(!persistent||!e.isConnected){e.remove();notices.delete(e);}},12000));return e;}function select(){return new Promise(resolve=>{const layer=el('div',{position:'fixed',inset:'0',zIndex:'2147483647',cursor:'crosshair',background:'rgba(0,0,0,.08)',touchAction:'none'});const box=el('div',{position:'absolute',border:'2px solid #1688ff',background:'rgba(30,130,255,.12)',pointerEvents:'none'});layer.append(box);document.documentElement.append(layer);let a;const done=r=>{layer.remove();window.removeEventListener('keydown',esc,true);if(cancelSelection===cancel)cancelSelection=null;resolve(r);};const cancel=()=>done(null);cancelSelection=cancel;const esc=e=>{if(e.key==='Escape')done(null);};window.addEventListener('keydown',esc,true);layer.addEventListener('pointerdown',e=>{a=[e.clientX,e.clientY];layer.setPointerCapture(e.pointerId);});layer.addEventListener('pointermove',e=>{if(!a)return;Object.assign(box.style,{left:Math.min(a[0],e.clientX)+'px',top:Math.min(a[1],e.clientY)+'px',width:Math.abs(e.clientX-a[0])+'px',height:Math.abs(e.clientY-a[1])+'px'});});layer.addEventListener('pointerup',e=>{if(!a)return;done({x:Math.min(a[0],e.clientX),y:Math.min(a[1],e.clientY),w:Math.abs(e.clientX-a[0]),h:Math.abs(e.clientY-a[1])});});layer.addEventListener('pointercancel',()=>done(null));});}
+async function job(op,image,token,context,privateMode,moreTiles){check(token);if(privateMode){const result=await privateJob(image,token,context,moreTiles);check(token);return result;}const {id}=await send({type:'job',op,image,context});for(let n=0;n<450;n++){await new Promise(r=>setTimeout(r,2000));check(token);const j=await send({type:'poll',id});check(token);if(j.error)throw Error(t(j.error));if(j.done)return j.result;}throw Error(t('El procesamiento superó el límite. Prueba una imagen más pequeña.'));}function el(tag,style,text){const e=document.createElement(tag);Object.assign(e.style,style);if(text)e.textContent=text;return e;}function toast(text,persistent=false){const e=el('div',{position:'fixed',top:'12px',right:'12px',zIndex:'2147483647',background:'#202124',color:'white',padding:'12px',maxWidth:'360px',font:'14px system-ui',borderRadius:'8px'},text);document.documentElement.append(e);notices.set(e,setTimeout(()=>{if(!persistent||!e.isConnected){e.remove();notices.delete(e);}},12000));return e;}function select(){return new Promise(resolve=>{const layer=el('div',{position:'fixed',inset:'0',zIndex:'2147483647',cursor:'crosshair',background:'rgba(0,0,0,.08)',touchAction:'none'});const box=el('div',{position:'absolute',border:'2px solid #1688ff',background:'rgba(30,130,255,.12)',pointerEvents:'none'});layer.append(box);document.documentElement.append(layer);let a;const done=r=>{layer.remove();window.removeEventListener('keydown',esc,true);if(cancelSelection===cancel)cancelSelection=null;resolve(r);};const cancel=()=>done(null);cancelSelection=cancel;const esc=e=>{if(e.key==='Escape')done(null);};window.addEventListener('keydown',esc,true);layer.addEventListener('pointerdown',e=>{a=[e.clientX,e.clientY];layer.setPointerCapture(e.pointerId);});layer.addEventListener('pointermove',e=>{if(!a)return;Object.assign(box.style,{left:Math.min(a[0],e.clientX)+'px',top:Math.min(a[1],e.clientY)+'px',width:Math.abs(e.clientX-a[0])+'px',height:Math.abs(e.clientY-a[1])+'px'});});layer.addEventListener('pointerup',e=>{if(!a)return;done({x:Math.min(a[0],e.clientX),y:Math.min(a[1],e.clientY),w:Math.abs(e.clientX-a[0]),h:Math.abs(e.clientY-a[1])});});layer.addEventListener('pointercancel',()=>done(null));});}
 async function cropVisible(r,token){await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));check(token);const data=(await send({type:'capture'})).data;check(token);const im=new Image();im.src=data;await im.decode();check(token);const sx=im.width/innerWidth,sy=im.height/innerHeight;const c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w*sx));c.height=Math.max(1,Math.round(r.h*sy));c.getContext('2d').drawImage(im,r.x*sx,r.y*sy,c.width,c.height,0,0,c.width,c.height);return downscaleCanvas(c,2000).toDataURL('image/png');}
 function downscaleCanvas(source,maxSide){const longest=Math.max(source.width,source.height);if(longest<=maxSide)return source;const scale=maxSide/longest;const d=document.createElement('canvas');d.width=Math.max(1,Math.round(source.width*scale));d.height=Math.max(1,Math.round(source.height*scale));d.getContext('2d').drawImage(source,0,0,d.width,d.height);return d;}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function tilePlan(height,maxHeight){const h=Math.min(height,maxHeight);if(h<=0)throw Error(t('Área vacía.'));const step=Math.max(1,Math.floor(h*0.8));const offsets=[0];while(offsets.at(-1)+h<height-0.1){const next=Math.min(height-h,offsets.at(-1)+step);if(next<=offsets.at(-1)+0.01)break;offsets.push(next);if(offsets.length>60)throw Error(t('Imagen demasiado larga (más de 60 secciones). Usa una región menor.'));}return offsets.map(y=>({y,h:Math.min(h,height-y)}));}
+function fitsPage(width,height) {
+  return width>0 && height>0 && height<=width*1.6;
+}
+// Only combine crops of the selected image. A viewport screenshot is never
+// placed on this canvas. Use the middle of each overlap as the seam.
+async function assemblePage(tiles,rect,token) {
+  if (tiles.length<2 || !fitsPage(rect.w,rect.h)) return tiles;
+  let canvas,ctx,top=0;
+  try {
+    for (const [i,tile] of tiles.entries()) {
+      check(token);
+      const part=new Image();
+      part.src=tile.image;
+      await part.decode();
+      check(token);
+      const width=part.naturalWidth,height=part.naturalHeight;
+      if (!width || !height || !(tile.height>0)) return tiles;
+      if (!canvas) {
+        const totalHeight=width*rect.h/rect.w;
+        const factor=Math.min(1,1800/Math.max(width,totalHeight));
+        canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(width*factor));
+        canvas.height=Math.max(1,Math.round(totalHeight*factor));
+        ctx=canvas.getContext('2d');
+      }
+      const next=tiles[i+1],end=tile.y+tile.height;
+      if (Math.abs(height-width*rect.h/rect.w*tile.height)>3 ||
+          (next && (next.y<=tile.y || next.y>end+1e-6))) return tiles;
+      const bottom=next ? Math.round((end+next.y)*canvas.height/2) : canvas.height;
+      const startY=(top/canvas.height-tile.y)/tile.height*height;
+      const endY=(bottom/canvas.height-tile.y)/tile.height*height;
+      if (bottom<=top || startY < -0.01 || endY>height+0.01) return tiles;
+      ctx.drawImage(part,0,Math.max(0,startY),width,Math.min(height,endY)-Math.max(0,startY),
+        0,top,canvas.width,bottom-top);
+      top=bottom;
+    }
+    const image=canvas.toDataURL('image/png');
+    if (!image.startsWith('data:image/png;base64,') || image.length>24*1024*1024) return tiles;
+    return [{image,y:0,height:1}];
+  } catch {
+    check(token);
+    return tiles; // Decoding failed. Keep the original independent crops.
+  }
+}
 async function directTiles(img, token) {
   await img.decode();
   check(token);
@@ -65,7 +109,7 @@ async function directTiles(img, token) {
   if (!width || !height) throw Error(t('Imagen sin cargar.'));
   // A portrait page just over the section limit otherwise runs through OCR twice.
   const targetHeight = Math.max(1, Math.round(width * 1.35));
-  const limit = height <= targetHeight * 1.10 ? height : targetHeight;
+  const limit = fitsPage(width,height) ? height : targetHeight;
   return tilePlan(height, limit).map(tile => {
     const scale = Math.min(1, 1800 / Math.max(width, tile.h));
     const canvas = document.createElement('canvas');
@@ -185,7 +229,7 @@ if (x<0 || y<0 || x+box.w>1000.01 || y+box.h>1000.01 || !add(i,box,true)) {
   return;
 }
 updateReadLabel();showOriginal(false);move.textContent=t('Reubicar');if(!missing.size){panel.remove();toast(t('Traducción colocada.'));return;}}}finally{hint.remove();body.style.visibility='';controls.style.visibility='';panel.style.display='';placing=false;}};row.append(text);if(b.trace)row.append(translationDetails(b.trace));row.append(move);panel.append(row);});shadow.append(panel);currentPanel=panel;}read.onclick=()=>{if(currentPanel?.isConnected){currentPanel.remove();return;}openPanel();};controls.append(toggle,read,close);shadow.append(controls);overlays.push(root);return missing.size;}
-let busy=false;async function start(src,auto=false,privateMode=true){if(busy)return;clearPage();const token=epoch;bindView(null);busy=true;let status;const previous=overlays.slice();try{let r,tiles;const visible=i=>{const a=i.getBoundingClientRect();return a.width>100&&a.height>100&&a.bottom>0&&a.right>0&&a.top<innerHeight&&a.left<innerWidth;};const score=i=>{const a=i.getBoundingClientRect();return Math.max(0,Math.min(innerWidth,a.right)-Math.max(0,a.left))*Math.max(0,Math.min(innerHeight,a.bottom)-Math.max(0,a.top));};const img=src?Array.from(document.images).filter(i=>i.currentSrc===src||i.src===src).sort((a,b)=>score(b)-score(a))[0]:auto?Array.from(document.images).filter(i=>i.naturalWidth>0&&i.naturalHeight>0&&visible(i)).sort((a,b)=>score(b)-score(a))[0]:null;for(const o of previous)o.style.visibility='hidden';if(img){bindView(img);r=documentRect(img);try{tiles=await directTiles(img,token);check(token);}catch(e){check(token);status=toast(t('Capturando automáticamente toda la imagen. No cambies de pestaña. Esc para cancelar.'),true);await pause(1100);check(token);status.remove();status=null;tiles=await scrollTiles(img,r,token);}}else{if(auto||src)throw Error(t('No se encontró una imagen compatible. Usa Seleccionar región visible.'));const hint=toast(t('Arrastra sobre la región visible. Esc para cancelar.'),true);let v;try{v=await select();}finally{hint.remove();}check(token);if(!v||v.w<10||v.h<10)return;const anchor=Array.from(document.images).find(i=>{const a=i.getBoundingClientRect();return v.x+v.w/2>=a.left&&v.x+v.w/2<=a.right&&v.y+v.h/2>=a.top&&v.y+v.h/2<=a.bottom;});if(anchor)bindView(anchor);r={x:v.x+scrollX,y:v.y+scrollY,w:v.w,h:v.h};tiles=[{image:await cropVisible(v,token),y:0,height:1}];}for(const o of previous)o.style.visibility='visible';check(token);const startedAt=Date.now();const sets=[];const failed=[];let targetLabel,context=[],reviewSkipped=false;status=toast(t('Preparando traducción…'),true);for(let k=0;k<tiles.length;k++){check(token);status.textContent=t('Traduciendo sección ')+(k+1)+t(' de ')+tiles.length+'…';try{const result=await job('translate',tiles[k].image,token,context,privateMode);if(!result||!Array.isArray(result.blocks))throw Error(t('Respuesta inválida.'));addMetrics(result.metrics);sets.push({tile:tiles[k],blocks:result.blocks});targetLabel=result.targetLabel;context=[...context,...result.blocks.filter(b=>b.original).map(({original,text})=>({original,text}))].slice(-8);reviewSkipped=reviewSkipped||!!result.reviewSkipped;}catch(e){check(token);failed.push({n:k+1,error:e.message});if(!sets.length&&/403|Failed to fetch|no instalado|not installed|cuota|quota/i.test(e.message))throw e;}tiles[k].image=null;}check(token);status.remove();status=null;if(!sets.length)throw Error(failed[0]?.error||t('No se pudo traducir la imagen.'));if(img){const now=documentRect(img);if(!img.isConnected||Math.abs(now.w-r.w)>3||Math.abs(now.h-r.h)>3)throw Error(t('La imagen cambió de tamaño. Vuelve a traducir.'));r=now;}const blocks=mergeTileBlocks(sets);
+let busy=false;async function start(src,auto=false,privateMode=true){if(busy)return;clearPage();const token=epoch;bindView(null);busy=true;let status;const previous=overlays.slice();try{let r,tiles;const visible=i=>{const a=i.getBoundingClientRect();return a.width>100&&a.height>100&&a.bottom>0&&a.right>0&&a.top<innerHeight&&a.left<innerWidth;};const score=i=>{const a=i.getBoundingClientRect();return Math.max(0,Math.min(innerWidth,a.right)-Math.max(0,a.left))*Math.max(0,Math.min(innerHeight,a.bottom)-Math.max(0,a.top));};const img=src?Array.from(document.images).filter(i=>i.currentSrc===src||i.src===src).sort((a,b)=>score(b)-score(a))[0]:auto?Array.from(document.images).filter(i=>i.naturalWidth>0&&i.naturalHeight>0&&visible(i)).sort((a,b)=>score(b)-score(a))[0]:null;for(const o of previous)o.style.visibility='hidden';if(img){bindView(img);r=documentRect(img);try{tiles=await directTiles(img,token);check(token);}catch(e){check(token);status=toast(t('Capturando automáticamente toda la imagen. No cambies de pestaña. Esc para cancelar.'),true);await pause(1100);check(token);status.remove();status=null;tiles=await scrollTiles(img,r,token);check(token);tiles=await assemblePage(tiles,r,token);}}else{if(auto||src)throw Error(t('No se encontró una imagen compatible. Usa Seleccionar región visible.'));const hint=toast(t('Arrastra sobre la región visible. Esc para cancelar.'),true);let v;try{v=await select();}finally{hint.remove();}check(token);if(!v||v.w<10||v.h<10)return;const anchor=Array.from(document.images).find(i=>{const a=i.getBoundingClientRect();return v.x+v.w/2>=a.left&&v.x+v.w/2<=a.right&&v.y+v.h/2>=a.top&&v.y+v.h/2<=a.bottom;});if(anchor)bindView(anchor);r={x:v.x+scrollX,y:v.y+scrollY,w:v.w,h:v.h};tiles=[{image:await cropVisible(v,token),y:0,height:1}];}for(const o of previous)o.style.visibility='visible';check(token);const startedAt=Date.now();const sets=[];const failed=[];let targetLabel,context=[],reviewSkipped=false;status=toast(t('Preparando traducción…'),true);for(let k=0;k<tiles.length;k++){check(token);status.textContent=t('Traduciendo sección ')+(k+1)+t(' de ')+tiles.length+'…';try{const result=await job('translate',tiles[k].image,token,context,privateMode,k+1<tiles.length);if(!result||!Array.isArray(result.blocks))throw Error(t('Respuesta inválida.'));addMetrics(result.metrics);sets.push({tile:tiles[k],blocks:result.blocks});targetLabel=result.targetLabel;context=[...context,...result.blocks.filter(b=>b.original).map(({original,text})=>({original,text}))].slice(-8);reviewSkipped=reviewSkipped||!!result.reviewSkipped;}catch(e){check(token);failed.push({n:k+1,error:e.message});if(!sets.length&&/403|Failed to fetch|no instalado|not installed|cuota|quota/i.test(e.message))throw e;}tiles[k].image=null;}check(token);status.remove();status=null;if(!sets.length)throw Error(failed[0]?.error||t('No se pudo traducir la imagen.'));if(img){const now=documentRect(img);if(!img.isConnected||Math.abs(now.w-r.w)>3||Math.abs(now.h-r.h)>3)throw Error(t('La imagen cambió de tamaño. Vuelve a traducir.'));r=now;}const blocks=mergeTileBlocks(sets);
 const unplaced=blocks.length ? render(r,blocks,targetLabel) : 0;
 let message;
 if (failed.length) message=t('Traducción parcial: fallaron las secciones ')+failed.map(f=>f.n).join(', ')+'. '+failed[0].error;

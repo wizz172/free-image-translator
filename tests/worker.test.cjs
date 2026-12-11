@@ -160,3 +160,15 @@ test('Private navigation during setup creates no worker; external senders and in
   assert.match(bad.reply.error,/Captura/);
   assert.equal(workers.length,0);
 });
+test('Private section hint can never supply its own model or memory duration',async()=>{
+  const {connect,workers}=offscreen();
+  for(const value of [true,false,undefined,'10m']) {
+    const p=connect();
+    await p.onMessage.fire({image:tile,moreTiles:value,config:{localModel:'user',keep_alive:'10m'}});
+    const config=workers.at(-1).message.config;
+    assert.equal(config.moreTiles,value===true);
+    assert.equal(config.localModel,undefined);
+    assert.equal(config.keep_alive,undefined);
+    p.onDisconnect.fire();
+  }
+});
