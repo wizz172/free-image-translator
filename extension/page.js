@@ -47,7 +47,7 @@ function documentRect(img){const a=img.getBoundingClientRect();return {x:a.left+
 async function scrollTiles(img,r,token){const root=document.documentElement,body=document.body;const original={x:scrollX,y:scrollY};const styles=[root,body].filter(Boolean).map(e=>({e,behavior:e.style.getPropertyValue('scroll-behavior'),behaviorPriority:e.style.getPropertyPriority('scroll-behavior'),snap:e.style.getPropertyValue('scroll-snap-type'),snapPriority:e.style.getPropertyPriority('scroll-snap-type')}));
 if(r.w>innerWidth-2)throw Error(t('La imagen es más ancha que la ventana. Reduce el zoom y vuelve a intentar.'));const plan=tilePlan(r.h,Math.max(1,Math.floor(innerHeight*0.76)));const tiles=[];let stop=false;const cancel=e=>{if(e.key==='Escape')stop=true;};window.addEventListener('keydown',cancel,true);
 try{for(const {e} of styles){e.style.setProperty('scroll-behavior','auto','important');e.style.setProperty('scroll-snap-type','none','important');}for(const tile of plan){check(token);if(stop)throw Error(t('Captura cancelada.'));window.scrollTo({left:Math.max(0,r.x-(innerWidth-r.w)/2),top:Math.max(0,r.y+tile.y-innerHeight*0.12),behavior:'instant'});await pause(650);check(token);if(stop)throw Error(t('Captura cancelada.'));const now=documentRect(img);if(!img.isConnected||Math.abs(now.y-r.y)>3||Math.abs(now.x-r.x)>3||Math.abs(now.h-r.h)>3||Math.abs(now.w-r.w)>3)throw Error(t('La página cambió de tamaño durante la captura. Espera a que cargue y reintenta.'));const x=r.x-scrollX,y=r.y+tile.y-scrollY;if(x< -1||y< -1||x+r.w>innerWidth+1||y+tile.h>innerHeight+1)throw Error(t('No se pudo desplazar hasta toda la imagen. Si el lector tiene su propio scroll, usa la selección visible.'));const xx=Math.max(0,x),yy=Math.max(0,y);const data=await cropVisible({x:xx,y:yy,w:Math.min(r.w,innerWidth-xx),h:Math.min(tile.h,innerHeight-yy)},token);check(token);tiles.push({image:data,y:tile.y/r.h,height:tile.h/r.h});}}finally{if(token===epoch)window.scrollTo({left:original.x,top:original.y,behavior:'instant'});for(const v of styles){v.e.style.setProperty('scroll-behavior',v.behavior,v.behaviorPriority);v.e.style.setProperty('scroll-snap-type',v.snap,v.snapPriority);}window.removeEventListener('keydown',cancel,true);}return tiles;}
-function mergeTileBlocks(sets){const all=[];for(let k=0;k<sets.length;k++){const {tile,blocks}=sets[k];const priorCount=all.length;const matched=new Set();for(const b of blocks){if(![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w<8||b.h<8||b.x<0||b.y<0||b.x+b.w>1000.01||b.y+b.h>1000.01||b.w*b.h>350000){all.push({...b,x:0,y:0,w:0,h:0});continue;}const item={...b,y:1000*tile.y+b.y*tile.height,h:b.h*tile.height};const area=item.w*item.h;const same=all.findIndex((a,index)=>{if(index>=priorCount||matched.has(index)||!a.w||!a.h)return false;const ix=Math.max(0,Math.min(a.x+a.w,item.x+item.w)-Math.max(a.x,item.x));const iy=Math.max(0,Math.min(a.y+a.h,item.y+item.h)-Math.max(a.y,item.y));const overlap=ix*iy/Math.min(area,a.w*a.h);return overlap>0.6&&(a.original||a.text).trim().toLowerCase().replace(/\s+/g,' ')===(item.original||item.text).trim().toLowerCase().replace(/\s+/g,' ');});if(same<0)all.push(item);else {matched.add(same);if(area>all[same].w*all[same].h)all[same]=item;}}}return all;}
+function mergeTileBlocks(sets){const all=[];for(let k=0;k<sets.length;k++){const {tile,blocks}=sets[k];const priorCount=all.length;const matched=new Set();for(const b of blocks){if(![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w<8||b.h<8||b.x<0||b.y<0||b.x+b.w>1000.01||b.y+b.h>1000.01||b.w*b.h>350000){all.push({...b,x:0,y:0,w:0,h:0});continue;}const item={...b,y:1000*tile.y+b.y*tile.height,h:b.h*tile.height,...(b.textBox ? {textBox:{...b.textBox,y:1000*tile.y+b.textBox.y*tile.height,h:b.textBox.h*tile.height}} : {})};const area=item.w*item.h;const same=all.findIndex((a,index)=>{if(index>=priorCount||matched.has(index)||!a.w||!a.h)return false;const ix=Math.max(0,Math.min(a.x+a.w,item.x+item.w)-Math.max(a.x,item.x));const iy=Math.max(0,Math.min(a.y+a.h,item.y+item.h)-Math.max(a.y,item.y));const overlap=ix*iy/Math.min(area,a.w*a.h);return overlap>0.6&&(a.original||a.text).trim().toLowerCase().replace(/\s+/g,' ')===(item.original||item.text).trim().toLowerCase().replace(/\s+/g,' ');});if(same<0)all.push(item);else {matched.add(same);if(area>all[same].w*all[same].h)all[same]=item;}}}return all;}
 // Measure the wrapped label with the same font and padding that readers see.
 function fitLabel(label, height, neighbors) {
   for (let size = 22; size >= 12; size--) {
@@ -80,8 +80,8 @@ function render(r,blocks,targetLabel){for(const o of overlays)discardOverlay(o);
   const sourceHeight = r.h * box.h / 1000;
   // Tall source columns often need a little horizontal room in translation.
   const minWidth = Math.min(112,Math.max(72,sourceHeight * 0.65));
-  const width = Math.min(r.w, manual ? sourceWidth : Math.max(minWidth, sourceWidth));
-  const height = Math.min(r.h, manual ? sourceHeight : Math.max(36, sourceHeight));
+  const width = Math.min(r.w, manual || block.anchored ? sourceWidth : Math.max(minWidth, sourceWidth));
+  const height = Math.min(r.h, manual || block.anchored ? sourceHeight : Math.max(36, sourceHeight));
   const left = Math.max(0, Math.min(r.w - width, r.w * box.x / 1000 + (sourceWidth - width) / 2));
   const top = Math.max(0, Math.min(r.h - height, r.h * box.y / 1000 + (sourceHeight - height) / 2));
   const node = el('div', {
@@ -95,6 +95,16 @@ function render(r,blocks,targetLabel){for(const o of overlays)discardOverlay(o);
   }, block.text);
   span.dir = 'auto';
   node.append(span);
+  if (!manual && block.anchored && block.textBox && valid(block.textBox)) {
+    const source=block.textBox;
+    span.style.position='relative';
+    span.style.zIndex='1';
+    node.append(el('div', {
+      position:'absolute', background:'white', zIndex:'0',
+      left:(source.x*r.w/1000-left)+'px',top:(source.y*r.h/1000-top)+'px',
+      width:(source.w*r.w/1000)+'px',height:(source.h*r.h/1000)+'px'
+    }));
+  }
   body.append(node);
   const wasHidden = body.hidden;
   body.hidden = false;

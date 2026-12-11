@@ -13,6 +13,7 @@
 - Selección manual de regiones visibles y traducción mediante clic derecho.
 - Texto superpuesto, alternancia con el original, panel de lectura y colocación manual de textos sin posición fiable.
 - Ollama: reconocimiento de texto, traducción con contexto de las últimas secciones de la misma imagen y revisión de calidad opcional.
+- En manga y manhua con origen japonés o chino, detección local de columnas verticales y recortes numerados para mantener unido el texto de cada zona durante el reconocimiento y la traducción. Si la detección o los identificadores fallan, se utiliza el reconocimiento visual habitual.
 - Limpieza de traducciones al cambiar la URL o la imagen detectada; descarte de resultados antiguos.
 - Modo local sin claves ni créditos de API. Gemini es opcional y depende de la cuota y facturación de Google.
 

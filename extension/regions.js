@@ -1,0 +1,192 @@
+// Local pixel analysis supplies anchors for vertical text before the vision model reads it.
+// All buffers and crops live only in the current worker request.
+function connectedPixels(mask, width, height, visit) {
+  const seen = new Uint8Array(mask.length);
+  const queue = new Int32Array(mask.length);
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || seen[start]) continue;
+    let head = 0, tail = 1, left = width, top = height, right = 0, bottom = 0;
+    queue[0] = start;
+    seen[start] = 1;
+    while (head < tail) {
+      const p = queue[head++], x = p % width, y = Math.floor(p / width);
+      left = Math.min(left,x); right = Math.max(right,x);
+      top = Math.min(top,y); bottom = Math.max(bottom,y);
+      const neighbors = [x > 0 ? p-1 : -1, x+1 < width ? p+1 : -1, p-width, p+width];
+      for (const n of neighbors) {
+        if (n >= 0 && n < mask.length && mask[n] && !seen[n]) {
+          seen[n] = 1;
+          queue[tail++] = n;
+        }
+      }
+    }
+    visit({x:left,y:top,w:right-left+1,h:bottom-top+1,area:tail},queue.subarray(0,tail));
+  }
+}
+function regionUnion(boxes) {
+  const x = Math.min(...boxes.map(b=>b.x)), y = Math.min(...boxes.map(b=>b.y));
+  return {x,y,w:Math.max(...boxes.map(b=>b.x+b.w))-x,h:Math.max(...boxes.map(b=>b.y+b.h))-y};
+}
+function groupRegions(boxes, adjacent) {
+  const parents = boxes.map((_,i)=>i);
+  function root(i) {
+    while (parents[i] !== i) { parents[i] = parents[parents[i]]; i = parents[i]; }
+    return i;
+  }
+  for (let i=0;i<boxes.length;i++) for (let j=0;j<i;j++) {
+    if (adjacent(boxes[i],boxes[j])) parents[root(i)] = root(j);
+  }
+  const groups = new Map();
+  boxes.forEach((b,i)=>{
+    const key = root(i);
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(b);
+  });
+  return Array.from(groups.values());
+}
+function overlapArea(a,b) {
+  return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) *
+    Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+}
+function paddedRegion(b, horizontal, vertical, width, height) {
+  const x=Math.max(0,b.x-horizontal),y=Math.max(0,b.y-vertical);
+  return {x,y,w:Math.min(width,b.x+b.w+horizontal)-x,h:Math.min(height,b.y+b.h+vertical)-y};
+}
+function findVerticalRegions({data,width,height}) {
+  if (width*height>1600000 || width<80 || height<80) return [];
+  const dark = new Uint8Array(width*height), white = new Uint8Array(dark.length);
+  for (let p=0;p<dark.length;p++) {
+    const r=data[p*4],g=data[p*4+1],b=data[p*4+2];
+    const lo=Math.min(r,g,b),hi=Math.max(r,g,b);
+    dark[p]=hi<125;
+    white[p]=lo>195 && hi-lo<45;
+  }
+  const minGlyph=Math.max(2,Math.round(width/200));
+  const minArea=Math.max(3,Math.round(8*(width/800)**2));
+  const halo=Math.max(1,Math.round(width/400));
+  const glyphs=[], marks=[], maxSize=Math.max(18,Math.min(width,height)*0.045);
+  connectedPixels(dark,width,height,(box,pixels)=>{
+    if (box.w>maxSize || box.h>maxSize || box.area<2) return;
+    // Dark letters on pale paper or a pale outline. Long drawing strokes are excluded.
+    const surrounding=new Set();
+    for (const p of pixels) {
+      const x=p%width,y=Math.floor(p/width);
+      for (let dy=-halo;dy<=halo;dy++) for (let dx=-halo;dx<=halo;dx++) {
+        if (Math.abs(dx)+Math.abs(dy)>halo || x+dx<0 || x+dx>=width || y+dy<0 || y+dy>=height) continue;
+        const n=p+dy*width+dx;
+        if (!dark[n]) surrounding.add(n);
+      }
+    }
+    let light=0;
+    for (const n of surrounding) light+=white[n];
+    if (surrounding.size && light/surrounding.size>=0.6) {
+      if (box.w>=minGlyph && box.h>=minGlyph && box.area>=minArea) glyphs.push(box);
+      else marks.push(box);
+    }
+  });
+  if (glyphs.length<6 || glyphs.length>1200) return [];
+  const sizes=glyphs.map(g=>Math.max(g.w,g.h)).sort((a,b)=>a-b);
+  const size=sizes[Math.floor(sizes.length*0.7)];
+  if (size<10) return []; // Very small glyphs fragment after resampling; use ordinary visual OCR.
+  const columns=groupRegions(glyphs,(a,b)=>{
+    const gapX=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
+    const gapY=Math.max(a.y,b.y)-Math.min(a.y+a.h,b.y+b.h);
+    return gapX<=Math.max(3,size*0.25) && gapY<=size*1.1;
+  }).filter(g=>g.length>=2).map(g=>({...regionUnion(g),glyphCount:g.length}));
+  function dividerBetween(a,b) {
+    const left=a.x<b.x?a:b, right=a.x<b.x?b:a;
+    const top=Math.max(a.y,b.y), bottom=Math.min(a.y+a.h,b.y+b.h);
+    if (bottom-top<size*1.2) return false;
+    let covered=0;
+    for(let y=top;y<bottom;y++) {
+      for(let x=left.x+left.w;x<right.x;x++) {
+        if(dark[y*width+x]) { covered++; break; }
+      }
+    }
+    return covered/(bottom-top)>0.65;
+  }
+  const regions=groupRegions(columns,(a,b)=>{
+    const gap=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
+    return gap>=0 && gap<=size*1.1 && Math.abs(a.y-b.y)<=size*1.25 && !dividerBetween(a,b);
+  }).filter(g=>g.some(c=>c.h>=c.w*1.6 && c.h>=size*1.8)).map(g=>({...regionUnion(g),glyphCount:g.reduce((n,b)=>n+b.glyphCount,0)}));
+  for (const region of regions) {
+    const punctuation=marks.filter(m=>m.x>=region.x-1 && m.x+m.w<=region.x+region.w+1 &&
+      m.y>=region.y-size*0.4 && m.y+m.h<=region.y+region.h+size*1.6);
+    Object.assign(region,regionUnion([region,...punctuation]));
+  }
+  const candidates=regions.filter(b=>b.w<width*0.45 && b.h<height*0.65 && b.glyphCount>=4);
+  if (candidates.length>24) return [];
+  // A closed pale region can provide extra horizontal room inside an outlined balloon.
+  const barrier = new Uint8Array(dark.length);
+  for(let p=0;p<barrier.length;p++) barrier[p]=Math.min(data[p*4],data[p*4+1],data[p*4+2])<140;
+  const dilated = new Uint8Array(barrier.length), background = new Uint8Array(barrier.length);
+  for(let y=1;y<height-1;y++) for(let x=1;x<width-1;x++) {
+    const p=y*width+x;
+    dilated[p]=barrier[p] || barrier[p-1] || barrier[p+1] || barrier[p-width] || barrier[p+width];
+  }
+  for(let y=1;y<height-1;y++) for(let x=1;x<width-1;x++) {
+    const p=y*width+x;
+    background[p]=!(dilated[p] && dilated[p-1] && dilated[p+1] && dilated[p-width] && dilated[p+width]);
+  }
+  const balloons=[];
+  connectedPixels(background,width,height,box=>{
+    if (box.x<=1 || box.y<=1 || box.x+box.w>=width-1 || box.y+box.h>=height-1 ||
+        box.w<30 || box.h<40 || box.w>width*0.45 || box.area/(box.w*box.h)<0.67) return;
+    const inside=candidates.filter(c=>overlapArea(c,box)>=c.w*c.h*0.95);
+    if (inside.length===1) balloons.push({box,text:inside[0]});
+  });
+  return candidates.sort((a,b)=>a.y-b.y || b.x-a.x).map((text,index)=>{
+    const balloon=balloons.filter(b=>b.text===text).sort((a,b)=>a.box.area-b.box.area)[0]?.box;
+    const crop=paddedRegion(text,size*0.45,size*0.45,width,height);
+    let layout;
+    if (balloon) {
+      layout={x:balloon.x+balloon.w*0.17,y:balloon.y+balloon.h*0.14,w:balloon.w*0.66,h:balloon.h*0.72};
+    } else {
+      layout=paddedRegion(text,Math.max(size*0.5,(size*4.6-text.w)/2),size*0.5,width,height);
+    }
+    // Preserve the original glyph footprint. Limit expansion when another group is nearby.
+    layout=regionUnion([layout,paddedRegion(text,2,2,width,height)]);
+    for (const other of candidates) {
+      if (other===text || other.y+other.h<layout.y || other.y>layout.y+layout.h) continue;
+      if(other.x>=text.x+text.w) layout.w=Math.min(layout.w,(text.x+text.w+other.x)/2-layout.x-2);
+      if(other.x+other.w<=text.x) {
+        const left=Math.max(layout.x,(other.x+other.w+text.x)/2+2);
+        layout.w-=left-layout.x;layout.x=left;
+      }
+    }
+    const normalized=b=>({x:1000*b.x/width,y:1000*b.y/height,w:1000*b.w/width,h:1000*b.h/height});
+    return {id:index+1,crop,textBox:normalized(paddedRegion(text,2,2,width,height)),...normalized(layout)};
+  });
+}
+async function prepareRegionCrops(image, config) {
+  if (!['ja','zh-Hans','zh-Hant'].includes(config.sourceLang ?? 'ja') || config.format==='webcomic' || typeof OffscreenCanvas==='undefined' || typeof createImageBitmap==='undefined') return null;
+  let bitmap;
+  try {
+    const bytes=Uint8Array.from(atob(image),c=>c.charCodeAt(0));
+    bitmap=await createImageBitmap(new Blob([bytes]));
+    const scale=Math.min(1,800/bitmap.width,1600/bitmap.height);
+    const canvas=new OffscreenCanvas(Math.round(bitmap.width*scale),Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const regions=findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height));
+    if (!regions.length) return null;
+    // Fixed cells keep labels out of the artwork and make source regions unambiguous.
+    const cols=Math.min(4,regions.length),cellW=200,cellH=280;
+    const sheet=new OffscreenCanvas(cols*cellW,Math.ceil(regions.length/cols)*cellH);
+    const draw=sheet.getContext('2d');
+    draw.fillStyle='white';draw.fillRect(0,0,sheet.width,sheet.height);
+    regions.forEach((region,i)=>{
+      const x=(i%cols)*cellW,y=Math.floor(i/cols)*cellH,c=region.crop;
+      draw.fillStyle='black';draw.font='bold 20px sans-serif';draw.fillText('#'+region.id,x+10,y+24);
+      const zoom=Math.min((cellW-20)/c.w,(cellH-45)/c.h,3);
+      draw.drawImage(canvas,c.x,c.y,c.w,c.h,x+(cellW-c.w*zoom)/2,y+35,c.w*zoom,c.h*zoom);
+    });
+    const blob=await sheet.convertToBlob({type:'image/png'});
+    const encoded=new Uint8Array(await blob.arrayBuffer());
+    let binary='';
+    for(let i=0;i<encoded.length;i+=8192) binary+=String.fromCharCode(...encoded.subarray(i,i+8192));
+    return {regions,image:btoa(binary)};
+  } catch {
+    return null; // Ordinary visual OCR still works when pixel analysis is unavailable.
+  } finally { bitmap?.close(); }
+}

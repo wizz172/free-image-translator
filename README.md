@@ -13,6 +13,7 @@
 - Manual selection of a visible region and right-click image translation.
 - On-image translations, original/translation toggle, reading panel and manual placement of uncertain text boxes.
 - Ollama: OCR followed by translation, context from recent sections of the same image, and optional quality review.
+- For Japanese or Chinese manga and manhua, local vertical-text detection and numbered crops keep each region together through recognition and translation. Ordinary visual recognition is used when detection or crop identifiers fail.
 - Removes overlays when the URL or detected image changes, and discards stale translation results.
 - Local mode requires no API key or paid API credits. Gemini is optional and subject to Google's quota and billing rules.
 

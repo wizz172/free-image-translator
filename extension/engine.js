@@ -1,4 +1,4 @@
-importScripts('languages.js', 'reading.js');
+importScripts('languages.js', 'reading.js', 'regions.js');
 const schema={type:'object',properties:{blocks:{type:'array',items:{type:'object',properties:{panel:{type:'integer'},sequence:{type:'integer'},bbox_2d:{type:'array',items:{type:'number'},minItems:4,maxItems:4},text:{type:'string'}},required:['panel','sequence','bbox_2d','text']}}},required:['blocks']};
 const localOcrSchema = {
   ...schema,
@@ -42,7 +42,7 @@ function normalize(t, includeScene=false, layout) {
         Object.assign(box,{x,y,w:x2-x,h:y2-y});
     }
     return {text:b.text.trim(),panel:b.panel,sequence:b.sequence,kind:b.kind,
-      continuesPrevious:b.continues_previous===true,...box};
+      regionId:b.region_id,continuesPrevious:b.continues_previous===true,...box};
   });
   return {...(includeScene ? {scene:typeof j.scene==='string' ? j.scene.trim().slice(0,600) : ''} : {}),
     blocks:applyReadingOrder(blocks,layout)};
@@ -78,6 +78,7 @@ function uncertainRegions(blocks, format) {
   blocks.forEach((b,i) => {
     const panelParagraph = counts.size>1 && counts.get(b.panel)===1 && b.kind!=='caption' &&
       b.w>=300 && b.h>=150 && b.text.length>=28;
+    if (b.anchored) return;
     if (!b.w || !b.h || (comic && b.w>=560 && b.h>=180) || panelParagraph) uncertain.add(i);
   });
   const located = blocks.map((b,i)=>({b,i})).filter(({i})=>!uncertain.has(i));
@@ -111,6 +112,46 @@ function retainsTranscription(original, revised) {
     return true;
   });
 }
+const anchoredOcrSchema = {
+  ...localOcrSchema,
+  properties: {...localOcrSchema.properties, blocks: {
+    type:'array', items: {
+      ...localOcrSchema.properties.blocks.items,
+      properties:{...localOcrSchema.properties.blocks.items.properties,region_id:{type:'integer'}},
+      required:[...localOcrSchema.properties.blocks.items.required,'region_id']
+    }
+  }}
+};
+function anchoredReading(text, regions, config) {
+  let raw;
+  try { raw=JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')); }
+  catch { return null; }
+  if (!Array.isArray(raw?.blocks)) return null;
+  const expected=new Map(regions.map(r=>[r.id,r])), seen=new Set();
+  for (const block of raw.blocks) {
+    if (!Number.isInteger(block?.region_id) || typeof block.text!=='string') return null;
+    if (block.region_id===0) continue;
+    if (!expected.has(block.region_id) || seen.has(block.region_id)) return null;
+    seen.add(block.region_id);
+  }
+  if (seen.size!==expected.size) return null;
+  const reading=normalize(JSON.stringify(raw),true,config);
+  const blocks=reading.blocks.map(block=>{
+    const region=expected.get(block.regionId);
+    if (!region) return block;
+    return {...block,x:region.x,y:region.y,w:region.w,h:region.h,
+      textBox:region.textBox,anchored:true};
+  });
+  // A passage already present in a numbered crop must not be repeated as an extra block.
+  if (blocks.some(b=>!b.anchored && blocks.filter(r=>r.anchored).some(r=>overlapArea(b,r.textBox)>b.w*b.h*0.35 && b.w*b.h>0))) return null;
+  return {...reading,blocks:applyReadingOrder(blocks,config)};
+}
+async function readRegionCrops(c, image, guide, prepared) {
+  const ids=prepared.regions.map(r=>r.id).join(', ');
+  const prompt=guide + ` The FIRST image is the original page. The SECOND image is a sheet of numbered crops detected locally from that page. Read every numbered crop fully, including all its vertical columns, rightmost column first. Return EXACTLY ONE block for each region_id in [${ids}]. Combine all words and columns of a crop in that block. Use an empty text if a crop contains no legible text. If a crop clips the text of a balloon, contains multiple balloons, or two crop IDs belong to the same physical balloon, return empty text for the affected crop IDs and transcribe those complete balloons from the FIRST image as region_id:0 blocks with their own bounds. The number above each crop is a locator, never text to transcribe. Coordinates for these numbered crops will be supplied by the application. Use [0,0,0,0] for their bbox_2d. Determine panel and sequence from the FIRST image. Also transcribe any additional text or colored captions visible in the FIRST image but absent from the crops, with region_id:0 and coordinates relative to the FIRST image. Never duplicate text already transcribed from a crop. Describe the scene using the FIRST image.`;
+  const response=await localChat(c,[{role:'user',content:prompt,images:[image,prepared.image]}],anchoredOcrSchema,4096);
+  return anchoredReading(response,prepared.regions,c);
+}
 const ocrCache = new Map();
 async function recognizeText(c, image, pair) {
   let key;
@@ -124,10 +165,16 @@ async function recognizeText(c, image, pair) {
   const read = async instruction => normalize(await localChat(c,[{
     role:'user',content:instruction,images:[image]
   }],localOcrSchema,4096),true,c);
-  let reading = await read(prompt);
+  const prepared=await prepareRegionCrops(image,c);
+  let reading;
+  if (prepared) {
+    try { reading=await readRegionCrops(c,image,prompt,prepared); }
+    catch { /* Fall back to ordinary OCR if the guided request fails. */ }
+  }
+  if (!reading) reading=await read(prompt);
   let uncertain = uncertainRegions(reading.blocks,c.format);
   if (uncertain.size) {
-    try {
+    if (!reading.blocks.some(b=>b.anchored)) try {
       const second = await read(prompt + ' Inspect the image again: earlier boxes were missing, overlapped, or spanned a panel. Locate individual text areas before transcribing. Trace each balloon boundary. Never combine different balloons, speakers or printed narration. Return the entire image reading.');
       const remaining = uncertainRegions(second.blocks,c.format);
       const moreLocated = second.blocks.length - remaining.size > reading.blocks.length - uncertain.size;
