@@ -14,6 +14,11 @@ function addMetrics(m) {
   if (!report) report={model:m.model,mode:m.mode,sections:0,phases:{},tokens:0,seconds:0};
   if(report.model!==m.model || report.mode!==m.mode) report.mixed=true;
   report.sections++;
+  if (m.partialPage) report.partial=true;
+  if (m.groups) {
+    report.groups=(report.groups??0)+m.groups;
+    report.recognized=(report.recognized??0)+m.recognized;
+  }
   report.reads=(report.reads??0)+(m.reads??0);
   for(const [key,time] of Object.entries(m.phases)) report.phases[key]=(report.phases[key]??0)+time;
   for(const key of ['load','ocrInput','ocrOutput']) {
@@ -245,7 +250,7 @@ else if (!blocks.length) message=t('No se detectó texto legible.');
 else if (!unplaced) message=t('Imagen procesada: ')+tiles.length+t(' sección(es).');
 if (unplaced) message=(message ? message+' ' : '')+t('Abre Leer texto para colocar los bloques pendientes.');
 if (reviewSkipped) message+=t(' Alguna revisión adicional no estuvo disponible.');
-if(report){report.elapsed=Date.now()-startedAt;report.partial=!!failed.length;}
+if(report){report.elapsed=Date.now()-startedAt;report.partial=!!failed.length || !!report.partial;}
 toast(message+' · '+((Date.now()-startedAt)/1000).toFixed(1)+' s');}catch(e){if(token===epoch)toast(t(e.message));}finally{status?.remove();for(const o of previous)o.style.visibility='visible';busy=false;}}chrome.runtime.onMessage.addListener((m,sender,reply)=>{
   if(m.type==='performance' && sender?.id===chrome.runtime.id && sender.url===chrome.runtime.getURL('popup.html')) {
     inspectView();

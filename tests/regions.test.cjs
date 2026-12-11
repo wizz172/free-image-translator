@@ -352,3 +352,67 @@ test('Uncertain extras cannot displace a verified dialogue region',()=>{
   const box={x:600,y:100,w:110,h:170,kind:'speech',verified:true,anchored:true};
   assert.deepEqual([...e.uncertainRegions([box,{...box,kind:'caption',verified:false,anchored:false}],'manga')],[1]);
 });
+
+test('Text-first preserves physical IDs across languages, reversed translations and missing page boxes',async()=>{
+  const e=engine();
+  const layout=e.orderCrops(e.findVerticalRegions(syntheticPage(),false,true),config);
+  assert.equal(layout.length,5);
+  for(const r of layout) {
+    assert.ok(Math.abs(r.x+r.w/2-r.textBox.x-r.textBox.w/2)<0.001);
+    assert.ok(Math.abs(r.y+r.h/2-r.textBox.y-r.textBox.h/2)<0.001);
+  }
+  const sources=['ほら','抱いてみて','どうすればいいか','もし怪我でもしたら','大丈夫よ'];
+  const cells=Object.fromEntries(sources.map((v,i)=>['crop_'+(i+1),v]));
+  const calls=[];
+  e.prepareRegionCrops=async()=>({regions:layout,image:'text-sheet'});
+  e.request=async url=>url.endsWith('/tags')?{models:[{name:'vision'}]}:{model_info:{'general.architecture':'test'}};
+  e.localChat=async(c,m,schema)=>{
+    if(schema.properties.crop_1){calls.push('sheet');return JSON.stringify(cells);}
+    if(schema.properties.scene){
+      calls.push('page');
+      return JSON.stringify({scene:'Family',blocks:[
+        {kind:'caption',text:'春の日',bbox_2d:[310,320,550,358]},
+        {kind:'speech',text:sources[3],bbox_2d:[0,0,0,0]}
+      ]});
+    }
+    const input=JSON.parse(m.at(-1).content.split('\n').at(-1));
+    return JSON.stringify({translations:input.map(b=>({id:b.id,translation:'Line '+sources.indexOf(b.original)})).reverse()});
+  };
+  for(const targetLang of ['es','en']){
+    const r=await e.translate({...config,textFirst:true,targetLang},'data:image/png;base64,YWJj',[]);
+    assert.equal(r.blocks.length,6);
+    assert.equal(r.metrics.recognized,5);
+    assert.equal(r.blocks.find(b=>b.kind==='caption').x,310);
+    layout.forEach((region,i)=>{
+      const b=r.blocks.find(b=>b.regionId===region.id);
+      assert.equal(b.text,'Line '+i);
+      assert.equal(b.original,sources[i]);
+      assert.equal(b.x,region.x);
+      assert.equal(b.y,region.y);
+    });
+  }
+  assert.deepEqual(calls,['sheet','page','sheet','page']);
+  assert.equal(vm.runInContext('ocrCache.size',e),0);
+});
+test('Incomplete sheet preserves valid cells and fills the missing cell using page text',async()=>{
+  const e=engine();
+  e.localChat=async()=>JSON.stringify({crop_1:'はい',crop_2:null,crop_7:'余分'});
+  const r=await e.readTextFirst(config,{regions,image:'sheet'},async()=>({blocks:[
+    {kind:'speech',text:'はい',x:130,y:110,w:30,h:180}
+  ]}),'read');
+  assert.deepEqual(Array.from(r.blocks,b=>b.x),[700,100]);
+  assert.equal(r.blocks[0].regionId,1);
+  assert.equal(r.blocks[1].regionId,2);
+});
+test('Failed supplementary OCR cannot erase the ink anchors or populate the cache',async()=>{
+  const e=engine();
+  e.localChat=async(c,m,schema)=>{
+    if(schema.properties.crop_1) return JSON.stringify({crop_1:'こんにちは',crop_2:''});
+    throw Error('page unavailable');
+  };
+  const metrics={};
+  const r=await e.recognizeText({...config,textFirst:true,privateMode:false,metrics},'image',{from:'ja',source:'Japanese'},{regions,image:'sheet'});
+  assert.equal(r.blocks[0].text,'こんにちは');
+  assert.equal(metrics.partialPage,true);
+  assert.equal(vm.runInContext('ocrCache.size',e),0);
+});

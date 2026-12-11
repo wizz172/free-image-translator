@@ -116,3 +116,11 @@ Referencias: [Ollama FAQ](https://docs.ollama.com/faq), [documentación de insta
 En **Traducir** elige los idiomas, el formato y el modo. En **Ajustes** encontrarás el idioma de la interfaz, el motor, los modelos y la prueba de conexión. Después de traducir con Ollama, vuelve a abrir la extensión en la misma página y pulsa **Rendimiento**.
 
 El cronómetro empieza tras la captura. Los tiempos de las etapas incluyen los reintentos y la carga del modelo. El modo rápido combina lectura y traducción. La velocidad se calcula dividiendo los tokens generados por el tiempo de generación. La barra de GPU estima la proporción de memoria del modelo en VRAM según la última muestra disponible. No identifica una tarjeta concreta ni mide la actividad de la GPU. Un guion indica que falta la medición.
+
+## Beta 10 · Ubicar por texto
+
+La opción **Ajustes → Ubicar por texto · experimental** está activada inicialmente. Usa Ollama, origen Japonés o Chino, formato Manga o Automático y modo Ágil, Equilibrado o Máxima calidad. Selecciona **Guardar configuración** y vuelve a traducir. Desmarca la opción y guarda para comparar con la colocación de la Beta 09. El modo Rápido conserva su lectura conjunta.
+
+La extensión agrupa trazos oscuros de escritura vertical, asigna coordenadas a cada grupo y envía sus recortes numerados a Ollama para que los lea. Una lectura de la página completa aporta contexto y busca texto adicional, como narración de color. Los diálogos leídos de los recortes mantienen su ubicación al traducirse. **Rendimiento → Grupos de texto leídos** cuenta los recortes con transcripción utilizable sobre los candidatos detectados. No mide la precisión del japonés. Un grupo vacío puede recuperarse durante la lectura de la página. Usa **Leer texto** si falta una ubicación.
+
+Cada nueva traducción vuelve a detectar la imagen en modo privado. El resultado puede variar si cambian el zoom, la captura o la transcripción. No se requiere instalar otro motor ni configurar servicios adicionales.

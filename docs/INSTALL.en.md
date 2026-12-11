@@ -127,3 +127,11 @@ References: [Ollama FAQ](https://docs.ollama.com/faq), [Chromium extension insta
 Use **Translate** to select the languages, layout and mode. **Settings** contains the interface language, engine, models and connection test. After translating with Ollama, reopen the extension on the same page and select **Performance**.
 
 The timer starts after capture. Stage times include retries and model loading. Fast mode combines reading and translation. Generation speed divides generated tokens by generation time. The GPU bar estimates the share of model memory in VRAM from the latest available sample. It does not measure GPU activity or identify a specific card. Missing measurements are unavailable, not zero.
+
+## Beta 10 · Position by text
+
+**Settings → Position by text · experimental** starts enabled. Choose local Ollama, Japanese or Chinese as source, Manga or Automatic layout, and Agile, Balanced or Maximum quality. Save settings and translate again. Turn the switch off and save to compare with Beta 09 placement. Fast keeps its combined reading path.
+
+The extension groups dark vertical lettering locally and assigns a location to each numbered crop before Ollama reads it. A full-page pass supplies context and finds additional passages such as colored captions. **Performance → Text groups read** counts usable crop transcriptions against detected candidates. It does not measure OCR accuracy. Page reading may recover missed cells. Use **Read text** for unresolved positions.
+
+Private mode detects the image anew on each translation. Changes to zoom, capture or recognition may affect results. No additional installation is required.

@@ -91,7 +91,7 @@ function restoreInk(image, bounds, ink) {
   for (let i=0;i<rgba.length;i+=8192) binary+=String.fromCharCode(...rgba.subarray(i,i+8192));
   return {width:w,height:h,pixels:btoa(binary)};
 }
-function findVerticalRegions(image, restore=false) {
+function findVerticalRegions(image, restore=false, textFirst=false) {
   const {data,width,height} = image;
   if (width*height>1600000 || width<80 || height<80) return [];
   const ink = restore ? new Uint8Array(width*height) : null;
@@ -189,14 +189,32 @@ function findVerticalRegions(image, restore=false) {
     const balloon=balloons.filter(b=>b.text===text).sort((a,b)=>a.box.area-b.box.area)[0]?.box;
     const crop=paddedRegion(text,size*0.45,size*0.45,width,height);
     let layout;
-    if (balloon) {
+    if (textFirst) {
+      // Grow symmetrically around the ink. A pale enclosure may limit
+      // the margins, but its centre never determines the text position.
+      const cx=text.x+text.w/2,cy=text.y+text.h/2;
+      let dx=Math.min(Math.max(size*0.55,(size*4.8-text.w)/2),text.x,width-text.x-text.w);
+      let dy=Math.min(size*0.6,text.y,height-text.y-text.h);
+      if (balloon) {
+        dx=Math.min(dx,Math.max(2,Math.min(cx-balloon.x,balloon.x+balloon.w-cx)-text.w/2-3));
+        dy=Math.min(dy,Math.max(2,Math.min(cy-balloon.y,balloon.y+balloon.h-cy)-text.h/2-3));
+      }
+      for (const other of candidates) {
+        if (other===text) continue;
+        const gapX=Math.max(text.x,other.x)-Math.min(text.x+text.w,other.x+other.w);
+        const gapY=Math.max(text.y,other.y)-Math.min(text.y+text.h,other.y+other.h);
+        if (gapX>=0 && gapY<size*1.2) dx=Math.min(dx,Math.max(2,gapX/2-2));
+        if (gapY>=0 && gapX<0) dy=Math.min(dy,Math.max(2,gapY/2-2));
+      }
+      layout=paddedRegion(text,dx,dy,width,height);
+    } else if (balloon) {
       layout={x:balloon.x+balloon.w*0.17,y:balloon.y+balloon.h*0.14,w:balloon.w*0.66,h:balloon.h*0.72};
     } else {
       layout=paddedRegion(text,Math.max(size*0.5,(size*4.6-text.w)/2),size*0.5,width,height);
     }
     // Preserve the original glyph footprint. Limit expansion when another group is nearby.
     layout=regionUnion([layout,paddedRegion(text,2,2,width,height)]);
-    for (const other of candidates) {
+    if (!textFirst) for (const other of candidates) {
       if (other===text || other.y+other.h<layout.y || other.y>layout.y+layout.h) continue;
       if(other.x>=text.x+text.w) layout.w=Math.min(layout.w,(text.x+text.w+other.x)/2-layout.x-2);
       if(other.x+other.w<=text.x) {
@@ -241,7 +259,8 @@ async function prepareRegionCrops(image, config, needsSheet=true) {
     const canvas=new OffscreenCanvas(Math.round(bitmap.width*scale),Math.round(bitmap.height*scale));
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const regions=orderCrops(findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height),true),config);
+    const textFirst=config.textFirst===true && ['auto','manga'].includes(config.format||'auto') && config.translationMode!=='fast';
+    const regions=orderCrops(findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height),true,textFirst),config);
     if (!regions.length) return null;
     if (!needsSheet) return {regions};
     // Fixed cells keep labels out of the artwork and make source regions unambiguous.
@@ -253,7 +272,10 @@ async function prepareRegionCrops(image, config, needsSheet=true) {
       const x=(i%cols)*cellW,y=Math.floor(i/cols)*cellH,c=region.crop;
       draw.fillStyle='black';draw.font='bold 20px sans-serif';draw.fillText('#'+region.id,x+10,y+24);
       const zoom=Math.min((cellW-20)/c.w,(cellH-45)/c.h,3);
-      draw.drawImage(canvas,c.x,c.y,c.w,c.h,x+(cellW-c.w*zoom)/2,y+35,c.w*zoom,c.h*zoom);
+      // Detect on a small canvas but read the original pixels of fine strokes.
+      const pixels=textFirst?bitmap:canvas;
+      const sx=pixels.width/canvas.width,sy=pixels.height/canvas.height;
+      draw.drawImage(pixels,c.x*sx,c.y*sy,c.w*sx,c.h*sy,x+(cellW-c.w*zoom)/2,y+35,c.w*zoom,c.h*zoom);
     });
     const blob=await sheet.convertToBlob({type:'image/png'});
     const encoded=new Uint8Array(await blob.arrayBuffer());

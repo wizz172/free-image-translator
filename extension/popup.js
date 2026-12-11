@@ -32,7 +32,8 @@ function showProvider() {
   $('gemini').hidden = $('provider').value !== 'gemini';
 }
 async function load() {
-  const saved = await chrome.storage.local.get([...fields, 'reviewQuality', 'privateMode']);
+  const saved = await chrome.storage.local.get([...fields, 'reviewQuality', 'privateMode', 'textFirst']);
+  $('textFirst').checked = saved.textFirst !== false;
   $('privateMode').checked = saved.privateMode !== false;
   hasKey = !$('privateMode').checked && Boolean((await chrome.storage.session.get('geminiKey')).geminiKey);
   $('uiLang').value = saved.uiLang === 'en' ? 'en' : 'es';
@@ -48,7 +49,7 @@ async function save() {
   const values = Object.fromEntries(fields.map(id => [id, $(id).value.trim()]));
   languagePair(values);
   if (!values.localModel || !values.geminiModel) throw Error(t('Completa los nombres de modelos.'));
-  await chrome.storage.local.set({...values, reviewQuality:values.translationMode === 'quality',privateMode:$('privateMode').checked});
+  await chrome.storage.local.set({...values, textFirst:$('textFirst').checked, reviewQuality:values.translationMode === 'quality',privateMode:$('privateMode').checked});
   const key = $('key').value.trim();
   if (key && !$('privateMode').checked && values.provider === 'gemini') {
     await chrome.storage.session.set({geminiKey:key});
@@ -158,6 +159,11 @@ function displayReport(report,busy) {
     $('cpu').textContent='CPU '+number(100-percent)+' %';
   }
   $('phases').replaceChildren();
+  if(report.groups) {
+    const line=document.createElement('small');
+    line.textContent=t('Grupos de texto leídos')+' '+report.recognized+' / '+report.groups;
+    $('phases').append(line);
+  }
   const placement=report.placement;
   if (placement && (placement.unlocated || placement.space)) {
     const note=document.createElement('small');
