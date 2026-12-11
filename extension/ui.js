@@ -1,6 +1,8 @@
 // Shared by the popup, service worker and isolated content script.
 globalThis.fitText = (() => {
   const english = {
+    "Sin ubicación": "Unlocated",
+    "Sin espacio": "No space",
     "Entrada OCR": "OCR input",
     "Salida OCR": "OCR output",
     "secc.": "sect.",

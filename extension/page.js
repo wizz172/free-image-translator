@@ -217,7 +217,15 @@ function render(r,blocks,targetLabel){for(const o of overlays)discardOverlay(o);
   missing.delete(i);
   return true;
 }
-blocks.forEach((b,i)=>{if(valid(b))add(i,b);else missing.add(i);});const controls=el('div',{position:'sticky',top:'0',right:'0',marginLeft:'auto',display:'flex',justifyContent:'flex-end',gap:'3px',pointerEvents:'auto'});const button=t=>el('button',{cursor:'pointer',font:'12px Arial',padding:'4px 6px'},t);const toggle=button('Original');function showOriginal(v){body.hidden=v;toggle.textContent=v?(targetLabel||t('Ver traducción')):'Original';}toggle.onclick=()=>showOriginal(!body.hidden);const close=button('×');close.onclick=()=>{if(placing)return;discardOverlay(root);overlays=overlays.filter(o=>o!==root);};const read=button(t('Leer texto'));
+// Give verified dialogue priority over floating labels when space is tight.
+const order=blocks.map((_,i)=>i).sort((a,b)=>Number(!!blocks[b].verified)-Number(!!blocks[a].verified));
+let noLocation=0;
+for (const i of order) {
+  if(valid(blocks[i])) add(i,blocks[i]);
+  else { missing.add(i); noLocation++; }
+}
+if (report) report.placement={unlocated:noLocation,space:missing.size-noLocation};
+const controls=el('div',{position:'sticky',top:'0',right:'0',marginLeft:'auto',display:'flex',justifyContent:'flex-end',gap:'3px',pointerEvents:'auto'});const button=t=>el('button',{cursor:'pointer',font:'12px Arial',padding:'4px 6px'},t);const toggle=button('Original');function showOriginal(v){body.hidden=v;toggle.textContent=v?(targetLabel||t('Ver traducción')):'Original';}toggle.onclick=()=>showOriginal(!body.hidden);const close=button('×');close.onclick=()=>{if(placing)return;discardOverlay(root);overlays=overlays.filter(o=>o!==root);};const read=button(t('Leer texto'));
 function updateReadLabel() {
   const count = missing.size;
   read.textContent = t('Leer texto') + (count ? ' (' + count + t(' por colocar') + ')' : '');

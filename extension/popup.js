@@ -158,6 +158,12 @@ function displayReport(report,busy) {
     $('cpu').textContent='CPU '+number(100-percent)+' %';
   }
   $('phases').replaceChildren();
+  const placement=report.placement;
+  if (placement && (placement.unlocated || placement.space)) {
+    const note=document.createElement('small');
+    note.textContent=t('Sin ubicación')+' '+placement.unlocated+' · '+t('Sin espacio')+' '+placement.space;
+    $('phases').append(note);
+  }
   const names={combined:'Lectura y traducción',ocr:'Lectura de texto',check:'Verificación de globos',translate:'Traducción',review:'Revisión',load:'Carga del modelo'};
   for(const [key,label] of Object.entries(names)) {
     const ms=key==='load'?report.load:report.phases[key];

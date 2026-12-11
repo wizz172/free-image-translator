@@ -316,3 +316,39 @@ test('Private long strips reuse the runner only until the final section',async()
   assert.deepEqual(calls.map(c=>c.keep_alive),[...Array(7).fill('10s'),0]);
   assert.equal(vm.runInContext('ocrCache.size',e),0);
 });
+
+test('A merged page sentence maps to two separate verified cells, with no third OCR call',async()=>{
+  const e=engine();
+  const boxes=[
+    {id:1,x:737,y:606,w:104,h:220,textBox:{x:741,y:612,w:97,h:207}},
+    {id:2,x:619,y:716,w:99,h:162,textBox:{x:631,y:722,w:75,h:150}},
+    {id:3,x:75,y:646,w:132,h:290,textBox:{x:80,y:664,w:120,h:260}}
+  ];
+  const a='どうすればいいか…わからない…',b='もし怪我でもしたら…',c='大丈夫よ ほら まずは肘で首をそっと支えて…';
+  let calls=0;
+  e.localChat=async()=>{
+    calls++;
+    return JSON.stringify(calls===1?{blocks:[
+      {text:a+b,panel:2,sequence:1,kind:'speech',bbox_2d:[610,602,860,880]},
+      {text:c,panel:2,sequence:2,kind:'speech',bbox_2d:[80,664,200,924]}
+    ]}:{crop_1:a,crop_2:b,crop_3:c});
+  };
+  const r=await e.recognizeText(config,'page',{source:'Japanese'},{regions:boxes,image:'sheet'});
+  assert.equal(calls,2);
+  assert.deepEqual(Array.from(r.blocks,v=>[v.text,v.x,v.sequence,v.verified]),[[a,737,1,true],[b,619,2,true],[c,75,3,true]]);
+});
+test('One OCR difference is allowed in long unique phrases only',()=>{
+  const e=engine();
+  const line={text:'もし怪我でもしたら',kind:'thought',x:0,y:0,w:0,h:0};
+  const run=(a,b)=>e.verifyPlacement({blocks:[line]},regions,{crop_1:a,crop_2:b},config).blocks[0];
+  assert.equal(run('もし怪我てもしたら','別の台詞').x,700);
+  assert.equal(run('も怪我でもしたら','別の台詞').x,700);
+  assert.equal(run('もし怪我てもしたら','もし怪我でもしたか').w,0);
+  assert.equal(e.closeSource('持って','取って'),false);
+  assert.equal(e.closeSource('もし怪我でもしたら','もし事故でもしたら'),false);
+});
+test('Uncertain extras cannot displace a verified dialogue region',()=>{
+  const e=engine();
+  const box={x:600,y:100,w:110,h:170,kind:'speech',verified:true,anchored:true};
+  assert.deepEqual([...e.uncertainRegions([box,{...box,kind:'caption',verified:false,anchored:false}],'manga')],[1]);
+});
