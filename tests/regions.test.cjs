@@ -142,3 +142,42 @@ test('The model can decline an incomplete crop and locate its full balloon in th
   assert.equal(result.blocks[0].x,690);
   assert.equal(result.blocks[0].anchored,undefined);
 });
+
+test('Repair replaces ink with neighbouring colours and leaves the artwork transparent',()=>{
+  const e=engine();
+  e.btoa=btoa;
+  const page=syntheticPage();
+  const detected=e.findVerticalRegions(page,true);
+  assert.equal(detected.length,5);
+  for (const region of detected) {
+    const {width,height,pixels}=region.repair;
+    const patch=Buffer.from(pixels,'base64');
+    assert.equal(patch.length,width*height*4);
+    assert.ok(patch.some((v,i)=>i%4===3 && v===255));
+    assert.ok(patch.some((v,i)=>i%4===3 && v===0));
+  }
+  const data=new Uint8ClampedArray([170,180,190,255,0,0,0,255,210,220,230,255]);
+  const repair=e.restoreInk({data,width:3},{x:0,y:0,w:3,h:1},[0,1,0]);
+  assert.deepEqual([...Buffer.from(repair.pixels,'base64')],[0,0,0,0,190,200,210,255,0,0,0,0]);
+});
+test('In a manga, a floating reply over artwork goes to the reader while narration keeps its position',()=>{
+  const e=engine();
+  const boxes=[...regions,{...regions[1],id:3,y:500,textBox:{x:130,y:520,w:30,h:180}}];
+  const speech={text:'はい',x:390,y:410,w:180,h:100,kind:'speech'};
+  const located={...speech,x:120,y:110,w:60,h:170};
+  const result=e.alignDialogue({blocks:[speech,{...speech,kind:'caption'},located]},boxes,config);
+  assert.equal(result.blocks[0].w,0);
+  assert.equal(result.blocks[0].text,'はい');
+  assert.equal(result.blocks[1].x,390);
+  assert.equal(result.blocks[2].regionId,2);
+  assert.equal(result.blocks[2].x,100);
+});
+test('Standard OCR cache retains text but no repair pixels',async()=>{
+  const e=engine();
+  e.prepareRegionCrops=async()=>({regions:regions.map(r=>({...r,repair:{pixels:'example'}})),image:'crops'});
+  e.localChat=async()=>JSON.stringify(raw);
+  const read=()=>e.recognizeText({...config,privateMode:false},'image',{from:'ja',source:'Japanese'});
+  assert.equal((await read()).blocks[0].repair.pixels,'example');
+  assert.equal(vm.runInContext('ocrCache.values().next().value.blocks[0].repair',e),undefined);
+  assert.equal((await read()).blocks[0].repair.pixels,'example');
+});

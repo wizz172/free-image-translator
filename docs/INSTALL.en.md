@@ -72,12 +72,14 @@ Compare both Qwen sizes on the same three pages with identical reading direction
 | Idioma de destino | Target language. |
 | Traducir imagen completa | Translate the entire detected image. |
 | Seleccionar región visible | Drag to select a visible region. |
-| Revisar traducción para mayor calidad | Optional extra quality review in Ollama, enabled by default. |
+| Translation mode | Fast tries a combined reading and translation, falling back to Balanced on validation failure. Balanced reads first and then translates. Maximum quality adds a review and is the default. Earlier installations with review disabled start in Balanced. |
 | Original | Toggle original and translated overlays. |
 | Leer texto | Reading panel; includes source transcription in Ollama mode. |
 | Colocar / Reubicar | Manually place or reposition a translated block. A “to place” count on **Read text** indicates blocks with uncertain positions or insufficient space. |
 | Quitar traducciones de esta página | Remove translations from the current page. |
 | × | Close the overlay. |
+
+For detected vertical dialogue, the extension estimates the background under letter strokes using nearby colours. Use **Original** to compare. Open **Read text** to place uncertain lines manually.
 
 Use **Traducir imagen completa** for tall manga pages and webtoons. When direct image access is unavailable, the extension scrolls and captures sections automatically. Keep the tab active; do not scroll or resize the window during capture. Esc cancels scrolling or manual region selection. Full-image capture is limited to 60 sections. Right-click an image and choose **Traducir imagen completa** to target it when supported.
 

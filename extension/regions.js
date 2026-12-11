@@ -52,8 +52,49 @@ function paddedRegion(b, horizontal, vertical, width, height) {
   const x=Math.max(0,b.x-horizontal),y=Math.max(0,b.y-vertical);
   return {x,y,w:Math.min(width,b.x+b.w+horizontal)-x,h:Math.min(height,b.y+b.h+vertical)-y};
 }
-function findVerticalRegions({data,width,height}) {
+// Restore only stroke pixels and their antialiased edges. Sample both sides of
+// the stroke on the same row so horizontal gradients survive the overlay.
+function restoreInk(image, bounds, ink) {
+  const {data, width} = image;
+  const {x, y, w, h} = bounds;
+  if (w*h > 120000) return null;
+  const rgba = new Uint8ClampedArray(w*h*4);
+  let painted = 0;
+  for (let row=0; row<h; row++) {
+    const offset = (y+row)*width+x;
+    for (let col=0; col<w; col++) {
+      if (!ink[offset+col]) continue;
+      const start = col;
+      while (col+1<w && ink[offset+col+1]) col++;
+      if (col-start>36) continue;
+      const sides = [start-1, col+1].filter(i => {
+        if (i<0 || i>=w) return false;
+        const p = (offset+i)*4;
+        return Math.min(data[p],data[p+1],data[p+2])>155;
+      });
+      if (!sides.length) continue;
+      const left = (offset+sides[0])*4;
+      const right = (offset+sides[sides.length-1])*4;
+      for (let i=start;i<=col;i++) {
+        const t = (i-start+1)/(col-start+2);
+        const p = (row*w+i)*4;
+        for (let channel=0;channel<3;channel++) {
+          rgba[p+channel] = data[left+channel]*(1-t)+data[right+channel]*t;
+        }
+        rgba[p+3] = 255;
+        painted++;
+      }
+    }
+  }
+  if (!painted || painted>w*h*0.65) return null;
+  let binary = '';
+  for (let i=0;i<rgba.length;i+=8192) binary+=String.fromCharCode(...rgba.subarray(i,i+8192));
+  return {width:w,height:h,pixels:btoa(binary)};
+}
+function findVerticalRegions(image, restore=false) {
+  const {data,width,height} = image;
   if (width*height>1600000 || width<80 || height<80) return [];
+  const ink = restore ? new Uint8Array(width*height) : null;
   const dark = new Uint8Array(width*height), white = new Uint8Array(dark.length);
   for (let p=0;p<dark.length;p++) {
     const r=data[p*4],g=data[p*4+1],b=data[p*4+2];
@@ -82,6 +123,15 @@ function findVerticalRegions({data,width,height}) {
     if (surrounding.size && light/surrounding.size>=0.6) {
       if (box.w>=minGlyph && box.h>=minGlyph && box.area>=minArea) glyphs.push(box);
       else marks.push(box);
+      if (ink) {
+        for (const p of pixels) {
+          ink[p] = 1;
+          if (p%width) ink[p-1] = 1;
+          if (p%width<width-1) ink[p+1] = 1;
+          if (p>=width) ink[p-width] = 1;
+          if (p+width<ink.length) ink[p+width] = 1;
+        }
+      }
     }
   });
   if (glyphs.length<6 || glyphs.length>1200) return [];
@@ -155,10 +205,12 @@ function findVerticalRegions({data,width,height}) {
       }
     }
     const normalized=b=>({x:1000*b.x/width,y:1000*b.y/height,w:1000*b.w/width,h:1000*b.h/height});
-    return {id:index+1,crop,textBox:normalized(paddedRegion(text,2,2,width,height)),...normalized(layout)};
+    const bounds = paddedRegion(text,2,2,width,height);
+    const repair = ink ? restoreInk(image,bounds,ink) : null;
+    return {id:index+1,crop,textBox:normalized(bounds),repair,...normalized(layout)};
   });
 }
-async function prepareRegionCrops(image, config) {
+async function prepareRegionCrops(image, config, needsSheet=true) {
   if (!['ja','zh-Hans','zh-Hant'].includes(config.sourceLang ?? 'ja') || config.format==='webcomic' || typeof OffscreenCanvas==='undefined' || typeof createImageBitmap==='undefined') return null;
   let bitmap;
   try {
@@ -168,8 +220,9 @@ async function prepareRegionCrops(image, config) {
     const canvas=new OffscreenCanvas(Math.round(bitmap.width*scale),Math.round(bitmap.height*scale));
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const regions=findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height));
+    const regions=findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height),true);
     if (!regions.length) return null;
+    if (!needsSheet) return {regions};
     // Fixed cells keep labels out of the artwork and make source regions unambiguous.
     const cols=Math.min(4,regions.length),cellW=200,cellH=280;
     const sheet=new OffscreenCanvas(cols*cellW,Math.ceil(regions.length/cols)*cellH);

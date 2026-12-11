@@ -121,12 +121,22 @@ function render(r,blocks,targetLabel){for(const o of overlays)discardOverlay(o);
     const source=block.textBox;
     span.style.position='relative';
     span.style.zIndex='1';
-    node.append(el('div', {
-      position:'absolute', background:'rgba(250, 248, 244, 0.2)', zIndex:'0',
-      backdropFilter:'blur(3px)', borderRadius:'0.4em',
+    const maskStyle = {
+      position:'absolute', zIndex:'0',
       left:(source.x*r.w/1000-left)+'px',top:(source.y*r.h/1000-top)+'px',
       width:(source.w*r.w/1000)+'px',height:(source.h*r.h/1000)+'px'
-    }));
+    };
+    if (block.repair) {
+      const patch = el('canvas',maskStyle);
+      patch.width = block.repair.width;
+      patch.height = block.repair.height;
+      const bytes = Uint8ClampedArray.from(atob(block.repair.pixels),ch=>ch.charCodeAt(0));
+      patch.getContext('2d').putImageData(new ImageData(bytes,patch.width,patch.height),0,0);
+      node.append(patch);
+    } else {
+      node.append(el('div', {...maskStyle,background:'rgba(250, 248, 244, 0.2)',
+        backdropFilter:'blur(3px)',borderRadius:'0.4em'}));
+    }
   }
   body.append(node);
   const wasHidden = body.hidden;

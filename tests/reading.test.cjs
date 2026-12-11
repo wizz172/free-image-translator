@@ -183,3 +183,35 @@ test('Clear side-by-side speech follows the selected direction without moving a 
   assert.equal(sorted[0].continuesPrevious,false);
   assert.deepEqual(Array.from(e.applyReadingOrder(sample,{direction:'ltr'}),b=>b.text),['A','B','C','D']);
 });
+
+test('Ollama mode controls the number of passes and keeps source and translation together after sorting',async()=>{
+  for (const [translationMode,expected] of [['fast',1],['balanced',2],['quality',3]]) {
+    const e=engine();
+    e.request=async()=>({models:[{name:'vision'}]});
+    let calls=0;
+    e.localChat=async(_c,m,schema)=>{
+      calls++;
+      if (schema.properties.blocks) {
+        return JSON.stringify({blocks:[{...left,translation:'Izquierda'},{...right,translation:'Derecha'}]});
+      }
+      return JSON.stringify({translations:[{id:0,translation:'Derecha'},{id:1,translation:'Izquierda'}]});
+    };
+    const result=await e.translate({...settings,translationMode},tile,[]);
+    assert.equal(calls,expected);
+    assert.deepEqual(Array.from(result.blocks,b=>[b.original,b.text]),[['右','Derecha'],['左','Izquierda']]);
+  }
+});
+test('Invalid fast output switches to a separate OCR and translation without a review',async()=>{
+  const e=engine();
+  e.request=async()=>({models:[{name:'vision'}]});
+  let calls=0;
+  e.localChat=async()=>{
+    calls++;
+    if (calls===1) return JSON.stringify({blocks:[{...right,translation:'右'}]});
+    if (calls===2) return JSON.stringify({blocks:[right]});
+    return JSON.stringify({translations:[{id:0,translation:'Derecha'}]});
+  };
+  const result=await e.translate({...settings,translationMode:'fast'},tile,[]);
+  assert.equal(calls,3);
+  assert.equal(result.blocks[0].text,'Derecha');
+});

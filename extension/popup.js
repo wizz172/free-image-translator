@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const t = message => fitText($('uiLang').value, message);
 const labels = Array.from(document.querySelectorAll('[data-ui]'), el => [el, el.textContent]);
-const fields = ['provider','localModel','geminiModel','sourceLang','targetLang','uiLang','format','direction'];
+const fields = ['provider','localModel','geminiModel','sourceLang','targetLang','uiLang','format','direction','translationMode'];
 let hasKey = false;
 
 function localize() {
@@ -35,7 +35,9 @@ async function load() {
   $('uiLang').value = saved.uiLang === 'en' ? 'en' : 'es';
   localize();
   for (const id of fields) if (id !== 'uiLang' && saved[id] != null) $(id).value = saved[id];
-  $('reviewQuality').checked = saved.reviewQuality !== false;
+  if (!$('translationMode').value || !saved.translationMode) {
+    $('translationMode').value = saved.reviewQuality === false ? 'balanced' : 'quality';
+  }
   $('origin').textContent = 'chrome-extension://' + chrome.runtime.id;
   showProvider();
 }
@@ -43,7 +45,7 @@ async function save() {
   const values = Object.fromEntries(fields.map(id => [id, $(id).value.trim()]));
   languagePair(values);
   if (!values.localModel || !values.geminiModel) throw Error(t('Completa los nombres de modelos.'));
-  await chrome.storage.local.set({...values, reviewQuality:$('reviewQuality').checked,privateMode:$('privateMode').checked});
+  await chrome.storage.local.set({...values, reviewQuality:values.translationMode === 'quality',privateMode:$('privateMode').checked});
   const key = $('key').value.trim();
   if (key && !$('privateMode').checked && values.provider === 'gemini') {
     await chrome.storage.session.set({geminiKey:key});

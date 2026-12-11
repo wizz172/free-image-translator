@@ -2,7 +2,7 @@ importScripts('ui.js', 'privacy.js');
 
 const defaults = {uiLang:'es',format:'auto',direction:'default',provider:'local',
   geminiModel:'gemini-3.1-flash-lite',localModel:'qwen3-vl:4b-instruct',
-  sourceLang:'ja',targetLang:'es',reviewQuality:true,privateMode:true};
+  sourceLang:'ja',targetLang:'es',reviewQuality:true,translationMode:null,privateMode:true};
 async function config() {
   const c = {...defaults, ...await chrome.storage.local.get(Object.keys(defaults))};
   c.privateMode = c.privateMode !== false;

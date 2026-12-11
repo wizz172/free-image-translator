@@ -24,8 +24,13 @@ input[type=checkbox]{width:auto} .primary{background:#1659a6;color:white;border:
 <label><span data-ui>Motor de traducción</span><select id="provider"><option value="local" data-ui>Ollama (local, sin clave)</option><option value="gemini" data-ui>Gemini (en línea)</option></select></label>
 <section id="local">
 <label><span data-ui>Modelo local</span><input id="localModel" list="localModels" value="qwen3-vl:4b-instruct"></label><datalist id="localModels"></datalist>
-<label><input id="reviewQuality" type="checkbox" checked> <span data-ui>Revisar traducción para mayor calidad</span></label>
-<small data-ui>La revisión comprueba contexto y fidelidad. Puede tardar más.</small><button id="detect" data-ui>Detectar modelos instalados</button>
+<label><span data-ui>Modo de traducción</span>
+<select id="translationMode">
+<option value="fast" data-ui>Rápido · lectura y traducción juntas</option>
+<option value="balanced" data-ui>Equilibrado · lectura y traducción por separado</option>
+<option value="quality" selected data-ui>Máxima calidad · revisión adicional</option>
+</select></label>
+<small data-ui>El modo rápido puede perder detalles. Si falla la validación, se usa el equilibrado.</small><button id="detect" data-ui>Detectar modelos instalados</button>
 <small><span data-ui>Origen de la extensión para OLLAMA_ORIGINS</span><br><code id="origin"></code></small>
 <p><a id="setup" href="configurar-ollama.html" target="_blank" rel="noopener" data-ui>Configurar Ollama en Windows</a></p>
 </section>
