@@ -95,3 +95,20 @@ test('Repeated lines in a single tile remain separate reader entries when OCR co
   const controls=shadow.children[1];controls.children[1].onclick();
   assert.equal(shadow.children.at(-1).children.length,4); // Close, instructions, two entries.
 });
+
+test('A portrait page fits one vision job and keeps the soft lettering inside the original toggle',async()=>{
+  const r=reader();
+  Object.assign(r.document.images[0],{naturalWidth:800,naturalHeight:1129});
+  const port=await r.start();
+  port.onMessage.fire({result:{blocks:[{x:100,y:100,w:300,h:300,text:'Una frase breve.'}]}});
+  await tick();
+  assert.equal(r.ports.length,1);
+  const [body,controls]=r.document.body.children.find(el=>el.shadow).shadow.children;
+  const line=body.firstElementChild.firstElementChild.firstElementChild;
+  assert.equal(line.textContent,'Una frase breve.');
+  assert.match(line.style.backgroundColor,/rgba/);
+  controls.firstElementChild.onclick();
+  assert.equal(body.hidden,true);
+  controls.firstElementChild.onclick();
+  assert.equal(body.hidden,false);
+});

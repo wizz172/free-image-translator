@@ -42,7 +42,23 @@ async function cropVisible(r,token){await new Promise(resolve=>requestAnimationF
 function downscaleCanvas(source,maxSide){const longest=Math.max(source.width,source.height);if(longest<=maxSide)return source;const scale=maxSide/longest;const d=document.createElement('canvas');d.width=Math.max(1,Math.round(source.width*scale));d.height=Math.max(1,Math.round(source.height*scale));d.getContext('2d').drawImage(source,0,0,d.width,d.height);return d;}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function tilePlan(height,maxHeight){const h=Math.min(height,maxHeight);if(h<=0)throw Error(t('Área vacía.'));const step=Math.max(1,Math.floor(h*0.8));const offsets=[0];while(offsets.at(-1)+h<height-0.1){const next=Math.min(height-h,offsets.at(-1)+step);if(next<=offsets.at(-1)+0.01)break;offsets.push(next);if(offsets.length>60)throw Error(t('Imagen demasiado larga (más de 60 secciones). Usa una región menor.'));}return offsets.map(y=>({y,h:Math.min(h,height-y)}));}
-async function directTiles(img,token){await img.decode();check(token);const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw Error(t('Imagen sin cargar.'));const plan=tilePlan(h,Math.max(1,Math.round(w*1.35)));const tiles=[];for(const t of plan){const scale=Math.min(1,1800/Math.max(w,t.h));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(t.h*scale));c.getContext('2d').drawImage(img,0,t.y,w,t.h,0,0,c.width,c.height);tiles.push({image:c.toDataURL('image/png'),y:t.y/h,height:t.h/h});}return tiles;}
+async function directTiles(img, token) {
+  await img.decode();
+  check(token);
+  const width = img.naturalWidth, height = img.naturalHeight;
+  if (!width || !height) throw Error(t('Imagen sin cargar.'));
+  // A portrait page just over the section limit otherwise runs through OCR twice.
+  const targetHeight = Math.max(1, Math.round(width * 1.35));
+  const limit = height <= targetHeight * 1.10 ? height : targetHeight;
+  return tilePlan(height, limit).map(tile => {
+    const scale = Math.min(1, 1800 / Math.max(width, tile.h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(tile.h * scale));
+    canvas.getContext('2d').drawImage(img, 0, tile.y, width, tile.h, 0, 0, canvas.width, canvas.height);
+    return {image:canvas.toDataURL('image/png'), y:tile.y / height, height:tile.h / height};
+  });
+}
 function documentRect(img){const a=img.getBoundingClientRect();return {x:a.left+scrollX,y:a.top+scrollY,w:a.width,h:a.height};}
 async function scrollTiles(img,r,token){const root=document.documentElement,body=document.body;const original={x:scrollX,y:scrollY};const styles=[root,body].filter(Boolean).map(e=>({e,behavior:e.style.getPropertyValue('scroll-behavior'),behaviorPriority:e.style.getPropertyPriority('scroll-behavior'),snap:e.style.getPropertyValue('scroll-snap-type'),snapPriority:e.style.getPropertyPriority('scroll-snap-type')}));
 if(r.w>innerWidth-2)throw Error(t('La imagen es más ancha que la ventana. Reduce el zoom y vuelve a intentar.'));const plan=tilePlan(r.h,Math.max(1,Math.floor(innerHeight*0.76)));const tiles=[];let stop=false;const cancel=e=>{if(e.key==='Escape')stop=true;};window.addEventListener('keydown',cancel,true);
@@ -50,7 +66,7 @@ try{for(const {e} of styles){e.style.setProperty('scroll-behavior','auto','impor
 function mergeTileBlocks(sets){const all=[];for(let k=0;k<sets.length;k++){const {tile,blocks}=sets[k];const priorCount=all.length;const matched=new Set();for(const b of blocks){if(![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w<8||b.h<8||b.x<0||b.y<0||b.x+b.w>1000.01||b.y+b.h>1000.01||b.w*b.h>350000){all.push({...b,x:0,y:0,w:0,h:0});continue;}const item={...b,y:1000*tile.y+b.y*tile.height,h:b.h*tile.height,...(b.textBox ? {textBox:{...b.textBox,y:1000*tile.y+b.textBox.y*tile.height,h:b.textBox.h*tile.height}} : {})};const area=item.w*item.h;const same=all.findIndex((a,index)=>{if(index>=priorCount||matched.has(index)||!a.w||!a.h)return false;const ix=Math.max(0,Math.min(a.x+a.w,item.x+item.w)-Math.max(a.x,item.x));const iy=Math.max(0,Math.min(a.y+a.h,item.y+item.h)-Math.max(a.y,item.y));const overlap=ix*iy/Math.min(area,a.w*a.h);return overlap>0.6&&(a.original||a.text).trim().toLowerCase().replace(/\s+/g,' ')===(item.original||item.text).trim().toLowerCase().replace(/\s+/g,' ');});if(same<0)all.push(item);else {matched.add(same);if(area>all[same].w*all[same].h)all[same]=item;}}}return all;}
 // Measure the wrapped label with the same font and padding that readers see.
 function fitLabel(label, height, neighbors) {
-  for (let size = 22; size >= 12; size--) {
+  for (let size = 19; size >= 12; size--) {
     label.style.fontSize = size + 'px';
     if (label.scrollWidth > label.clientWidth || label.offsetHeight > height) continue;
     const box = label.getBoundingClientRect();
@@ -89,10 +105,16 @@ function render(r,blocks,targetLabel){for(const o of overlays)discardOverlay(o);
     display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none'
   });
   const span = el('span', {
-    background: 'white', color: '#111', boxSizing: 'border-box', padding: '1px 2px',
-    maxWidth: 'min(100%, 24ch)', minWidth: '0', font: 'bold 22px Arial', lineHeight: '1.12',
-    textAlign: 'center', whiteSpace: 'normal', wordBreak: 'normal', overflowWrap: 'normal'
+    color: '#171717', boxSizing: 'border-box', padding: '1px 3px',
+    maxWidth: 'min(100%, 24ch)', minWidth: '0', font: '500 19px Arial, sans-serif', lineHeight: '1.22',
+    textAlign: 'center', whiteSpace: 'normal', textWrap: 'balance', wordBreak: 'normal', overflowWrap: 'normal'
+  });
+  // Paint individual lines so a short final line leaves the surrounding artwork visible.
+  const lettering = el('span', {
+    backgroundColor: 'rgba(252, 250, 246, 0.84)', borderRadius: '0.28em',
+    padding: '0 0.12em', boxDecorationBreak: 'clone', webkitBoxDecorationBreak: 'clone'
   }, block.text);
+  span.append(lettering);
   span.dir = 'auto';
   node.append(span);
   if (!manual && block.anchored && block.textBox && valid(block.textBox)) {
@@ -100,7 +122,8 @@ function render(r,blocks,targetLabel){for(const o of overlays)discardOverlay(o);
     span.style.position='relative';
     span.style.zIndex='1';
     node.append(el('div', {
-      position:'absolute', background:'white', zIndex:'0',
+      position:'absolute', background:'rgba(250, 248, 244, 0.2)', zIndex:'0',
+      backdropFilter:'blur(3px)', borderRadius:'0.4em',
       left:(source.x*r.w/1000-left)+'px',top:(source.y*r.h/1000-top)+'px',
       width:(source.w*r.w/1000)+'px',height:(source.h*r.h/1000)+'px'
     }));
