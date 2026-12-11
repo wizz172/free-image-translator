@@ -14,8 +14,11 @@ function addMetrics(m) {
   if (!report) report={model:m.model,mode:m.mode,sections:0,phases:{},tokens:0,seconds:0};
   if(report.model!==m.model || report.mode!==m.mode) report.mixed=true;
   report.sections++;
+  report.reads=(report.reads??0)+(m.reads??0);
   for(const [key,time] of Object.entries(m.phases)) report.phases[key]=(report.phases[key]??0)+time;
-  if(m.load!=null) report.load=(report.load??0)+m.load;
+  for(const key of ['load','ocrInput','ocrOutput']) {
+    if(m[key]!=null) report[key]=(report[key]??0)+m[key];
+  }
   if(m.memory) report.memory=m.memory;
   report.tokens+=m.tokens;
   report.seconds+=m.seconds;

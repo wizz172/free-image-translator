@@ -165,9 +165,15 @@ function displayReport(report,busy) {
     const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');
     row.className='line';
     name.textContent=t(label);
+    if (key==='ocr' && report.reads) name.textContent+=' · '+report.reads+'× / '+report.sections+' '+t('secc.');
     value.textContent=time(ms);
     row.append(name,value);
     $('phases').append(row);
+    if(key==='ocr' && report.ocrInput!=null && report.ocrOutput!=null) {
+      const detail=document.createElement('small');
+      detail.textContent=t('Entrada OCR')+' '+time(report.ocrInput)+' · '+t('Salida OCR')+' '+time(report.ocrOutput);
+      $('phases').append(detail);
+    }
   }
 }
 let pollTimer,revision=0;

@@ -273,3 +273,38 @@ test('Private OCR failure requests unload without sending page data again',async
   await assert.rejects(e.translate(config,'data:image/png;base64,YWJj',[]),/OCR failure/);
   assert.deepEqual(calls.at(-1),{model:'vision',messages:[],stream:false,keep_alive:0});
 });
+
+test('Dense manga reads the page once, checks a separate sheet and rejoins confirmed columns',async()=>{
+  const e=engine(),calls=[];
+  const boxes=[...regions,{id:3,x:590,y:460,w:130,h:200,textBox:{x:600,y:470,w:100,h:180}}];
+  const lines=[
+    ['ほら メリアも',[710,110,780,260]],['大丈夫よ',[147,110,160,250]],
+    ['そっと支えて',[130,110,144,250]],['春の日',[250,350,600,400]],
+    ['もし怪我でもしたら',[600,470,700,650]]
+  ];
+  e.request=async(url,opts)=>{
+    const body=JSON.parse(opts.body);
+    calls.push(body.messages[0].images);
+    const data=body.format.properties.scene?{scene:'Family',blocks:lines.map(([text,bbox_2d],i)=>({
+      panel:i<4?1:2,sequence:i+1,text,bbox_2d,kind:i===3?'caption':'speech'
+    }))}:{crop_1:'ほら メリアも',crop_2:'大丈夫よ、そっと支えて',crop_3:'もし怪我でもしたら'};
+    return {message:{content:JSON.stringify(data)},prompt_eval_duration:100000000,eval_duration:200000000};
+  };
+  const metrics={phases:{},tokens:0,seconds:0};
+  const r=await e.recognizeText({...config,metrics},'page',{source:'Japanese'},{regions:boxes,image:'sheet'});
+  assert.deepEqual(calls,[['page'],['sheet']]);
+  assert.equal(metrics.reads,1);
+  assert.equal(metrics.ocrInput,100);
+  assert.equal(metrics.ocrOutput,200);
+  assert.equal(r.blocks.length,4);
+  assert.equal(r.blocks.find(b=>b.regionId===2).text,'大丈夫よ、そっと支えて');
+  assert.equal(r.blocks.find(b=>b.kind==='caption').x,250);
+  assert.equal(r.blocks.filter(b=>b.verified).length,3);
+});
+test('Columns from separate panels or with different letters remain independent',()=>{
+  const e=engine(),region=regions[0],a={text:'大丈夫',kind:'speech',panel:1,x:740,y:120,w:20,h:80};
+  for(const b of [{...a,x:712,text:'ですよ',panel:2},{...a,x:712,text:'かな'}]) {
+    const parts=e.joinColumns([a,b],[region],['大丈夫ですよ'],{crop_1:'大丈夫ですよ'});
+    assert.equal(parts.length,2);
+  }
+});
