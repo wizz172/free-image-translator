@@ -161,7 +161,7 @@ function displayReport(report,busy) {
   $('phases').replaceChildren();
   if(report.groups) {
     const line=document.createElement('small');
-    line.textContent=t('Grupos de texto leídos')+' '+report.recognized+' / '+report.groups;
+    line.textContent=t('Grupos de texto leídos')+' '+report.recognized+' / '+report.groups+(report.extras!=null?' · '+t('Adicionales')+' '+report.extras:'');
     $('phases').append(line);
   }
   const placement=report.placement;
@@ -176,7 +176,7 @@ function displayReport(report,busy) {
     if(ms==null && key!=='load') continue;
     const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b');
     row.className='line';
-    name.textContent=t(label);
+    name.textContent=t(key==='check' && report.groups?'Lectura de recortes':label);
     if (key==='ocr' && report.reads) name.textContent+=' · '+report.reads+'× / '+report.sections+' '+t('secc.');
     value.textContent=time(ms);
     row.append(name,value);

@@ -16,6 +16,7 @@ function addMetrics(m) {
   report.sections++;
   if (m.partialPage) report.partial=true;
   if (m.groups) {
+    report.extras=(report.extras??0)+(m.extras??0);
     report.groups=(report.groups??0)+m.groups;
     report.recognized=(report.recognized??0)+m.recognized;
   }

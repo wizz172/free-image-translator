@@ -157,8 +157,13 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
   }
   const regions=groupRegions(columns,(a,b)=>{
     const gap=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
-    return gap>=0 && gap<=size*1.1 && Math.abs(a.y-b.y)<=size*1.25 && !dividerBetween(a,b);
-  }).filter(g=>g.some(c=>c.h>=c.w*1.6 && c.h>=size*1.8)).map(g=>({...regionUnion(g),glyphCount:g.reduce((n,b)=>n+b.glyphCount,0)}));
+    const shared=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+    // Allow a missed leading glyph in one of two substantially aligned columns.
+    const staggered=textFirst && gap<=size && Math.abs(a.y-b.y)<=size*2.1 &&
+      shared>=0.7*Math.min(a.h,b.h) && Math.min(a.h,b.h)>=size*2 && Math.max(a.w,b.w)<=size*1.8;
+    return gap>=0 && ((gap<=size*1.1 && Math.abs(a.y-b.y)<=size*1.25) || staggered) && !dividerBetween(a,b);
+  }).filter(g=>g.some(c=>c.h>=c.w*1.6 && c.h>=size*1.8)).map(g=>({...regionUnion(g),glyphCount:g.reduce((n,b)=>n+b.glyphCount,0),
+    estimatedChars:g.reduce((n,b)=>n+Math.max(1,Math.round(b.h/(size*1.5))),0)}));
   for (const region of regions) {
     const punctuation=marks.filter(m=>m.x>=region.x-1 && m.x+m.w<=region.x+region.w+1 &&
       m.y>=region.y-size*0.4 && m.y+m.h<=region.y+region.h+size*1.6);
@@ -225,7 +230,7 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
     const normalized=b=>({x:1000*b.x/width,y:1000*b.y/height,w:1000*b.w/width,h:1000*b.h/height});
     const bounds = paddedRegion(text,2,2,width,height);
     const repair = ink ? restoreInk(image,bounds,ink) : null;
-    return {id:index+1,crop,textBox:normalized(bounds),repair,...normalized(layout)};
+    return {id:index+1,crop,textBox:normalized(bounds),estimatedChars:text.estimatedChars,repair,...normalized(layout)};
   });
 }
 // Columns can start at different heights within one row of dialogue.
@@ -248,6 +253,26 @@ function orderCrops(regions, config) {
     ordered.push(...row);
   }
   return ordered.map((region,i)=>({...region,id:i+1}));
+}
+async function canvasBase64(canvas) {
+  const blob=await canvas.convertToBlob({type:'image/png'});
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+}
+// Only the extra OCR pass sees this reduced copy. Never edit the source,
+// crop sheet, translation image or on-page artwork.
+async function supplementalPage(canvas,anchors) {
+  const copy=new OffscreenCanvas(canvas.width,canvas.height);
+  const ctx=copy.getContext('2d');
+  ctx.drawImage(canvas,0,0);
+  ctx.fillStyle='white';
+  for (const {textBox:b} of anchors) {
+    const x=Math.round(b.x*canvas.width/1000),y=Math.round(b.y*canvas.height/1000);
+    ctx.fillRect(x,y,Math.round(b.w*canvas.width/1000),Math.round(b.h*canvas.height/1000));
+  }
+  return canvasBase64(copy);
 }
 async function prepareRegionCrops(image, config, needsSheet=true) {
   if (!['ja','zh-Hans','zh-Hant'].includes(config.sourceLang ?? 'ja') || config.format==='webcomic' || typeof OffscreenCanvas==='undefined' || typeof createImageBitmap==='undefined') return null;
@@ -277,11 +302,9 @@ async function prepareRegionCrops(image, config, needsSheet=true) {
       const sx=pixels.width/canvas.width,sy=pixels.height/canvas.height;
       draw.drawImage(pixels,c.x*sx,c.y*sy,c.w*sx,c.h*sy,x+(cellW-c.w*zoom)/2,y+35,c.w*zoom,c.h*zoom);
     });
-    const blob=await sheet.convertToBlob({type:'image/png'});
-    const encoded=new Uint8Array(await blob.arrayBuffer());
-    let binary='';
-    for(let i=0;i<encoded.length;i+=8192) binary+=String.fromCharCode(...encoded.subarray(i,i+8192));
-    return {regions,image:btoa(binary)};
+    const prepared={regions,image:await canvasBase64(sheet)};
+    if (textFirst) prepared.supplement=anchors=>supplementalPage(canvas,anchors);
+    return prepared;
   } catch {
     return null; // Ordinary visual OCR still works when pixel analysis is unavailable.
   } finally { bitmap?.close(); }

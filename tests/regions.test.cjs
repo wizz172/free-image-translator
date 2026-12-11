@@ -416,3 +416,48 @@ test('Failed supplementary OCR cannot erase the ink anchors or populate the cach
   assert.equal(metrics.partialPage,true);
   assert.equal(vm.runInContext('ocrCache.size',e),0);
 });
+
+test('Overlapping margins do not displace verified, distinct ink footprints',()=>{
+  const e=engine();
+  const a={...regions[0],verified:true,anchored:true,kind:'speech',w:180,textBox:{x:710,y:110,w:60,h:150}};
+  const b={...a,x:760,textBox:{x:805,y:110,w:60,h:150}};
+  assert.equal(e.uncertainRegions([a,b],'manga').size,0);
+  assert.equal(e.uncertainRegions([a,{...b,textBox:a.textBox}],'manga').size,2);
+});
+test('Supplement hides complete groups only and recovers a name from a truncated crop',async()=>{
+  const e=engine(),metrics={};
+  const boxes=regions.map(r=>({...r,estimatedChars:7}));
+  const prepared={regions:boxes,image:'sheet',supplement:async anchors=>{
+    assert.deepEqual(Array.from(anchors,a=>a.regionId),[2]);
+    return 'masked';
+  }};
+  e.localChat=async()=>JSON.stringify({crop_1:'ほら',crop_2:'抱いてみて'});
+  const seen=[];
+  const result=await e.readTextFirst({...config,metrics},prepared,async(_,image)=>{
+    seen.push(image);
+    return {blocks:[
+      {text:'ほら メルアリアも',kind:'speech',x:715,y:115,w:65,h:140},
+      {text:'抱いてみて',kind:'speech',x:130,y:115,w:25,h:150},
+      {text:'春の日',kind:'caption',x:260,y:360,w:200,h:50}
+    ]};
+  },'read');
+  assert.deepEqual(seen,['masked']);
+  assert.equal(metrics.extras,1);
+  assert.equal(result.blocks.length,3);
+  assert.equal(result.blocks[0].text,'ほら メルアリアも');
+  assert.equal(result.blocks[0].x,700);
+});
+test('A repeated page sentence spanning two already-read groups appears once per group',()=>{
+  const e=engine(),cells={crop_1:'どうすればいいか',crop_2:'わからない'};
+  const anchors=e.textAnchors(regions,cells);
+  const reading={blocks:[{text:'どうすればいいか…わからない',kind:'speech',x:110,y:110,w:670,h:150}]};
+  const r=e.completeTextPage(anchors,reading,regions,config);
+  assert.equal(r.blocks.length,2);
+  assert.ok(r.blocks.every(b=>b.verified));
+});
+test('A spatially separate repeated phrase is kept even when the wording is identical',()=>{
+  const e=engine();
+  const anchors=e.textAnchors(regions,{crop_1:'大丈夫よ',crop_2:'はい'});
+  const r=e.completeTextPage(anchors,{blocks:[{text:'大丈夫よ',kind:'speech',x:110,y:510,w:70,h:150}]},regions,config);
+  assert.equal(r.blocks.length,3);
+});
