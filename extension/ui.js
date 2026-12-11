@@ -33,6 +33,7 @@ globalThis.fitText = (() => {
     "Borrar clave de esta sesión": "Clear key for this session",
     "Modo de traducción": "Translation mode",
     "Rápido · lectura y traducción juntas": "Fast · read and translate together",
+    "Ágil · reutiliza el contexto visual": "Agile · reuse visual context",
     "Equilibrado · lectura y traducción por separado": "Balanced · read and translate separately",
     "Máxima calidad · revisión adicional": "Maximum quality · extra review",
     "El modo rápido puede perder detalles. Si falla la validación, se usa el equilibrado.": "Fast mode may miss details. If validation fails, Balanced mode takes over.",

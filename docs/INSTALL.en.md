@@ -72,7 +72,7 @@ Compare both Qwen sizes on the same three pages with identical reading direction
 | Idioma de destino | Target language. |
 | Traducir imagen completa | Translate the entire detected image. |
 | Seleccionar región visible | Drag to select a visible region. |
-| Translation mode | Fast tries a combined reading and translation, falling back to Balanced on validation failure. Balanced reads first and then translates. Maximum quality adds a review and is the default. Earlier installations with review disabled start in Balanced. |
+| Translation mode | Fast tries a combined reading and translation, falling back to Balanced on validation failure. Agile keeps balloon verification and reuses the scene description for translation. It uses the image if the description is missing or validation fails. Balanced reads first and then translates. Maximum quality adds a review and is the default. Earlier installations with review disabled start in Balanced. |
 | Original | Toggle original and translated overlays. |
 | Leer texto | Reading panel; includes source transcription in Ollama mode. |
 | Colocar / Reubicar | Manually place or reposition a translated block. A “to place” count on **Read text** indicates blocks with uncertain positions or insufficient space. |

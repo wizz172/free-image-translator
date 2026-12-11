@@ -222,3 +222,54 @@ test('Repeated words and incomplete checks cannot swap original anchors',async()
   e.localChat=async()=>JSON.stringify({crop_1:'持ってみて'});
   assert.equal(await e.checkCrops(config,reading,{regions,image:'sheet'}),reading);
 });
+
+function mockRunner(e, scene='A family.', failDraft=false) {
+  const calls=[];
+  const boxes=[...regions,{id:3,x:590,y:460,w:130,h:200,textBox:{x:600,y:470,w:100,h:180}}];
+  e.prepareRegionCrops=async()=>({regions:boxes,image:'sheet'});
+  e.request=async(url,opts)=>{
+    if(url.endsWith('/tags')) return {models:[{name:'vision'}]};
+    if(url.endsWith('/show')) return {model_info:{'general.architecture':'test'}};
+    const body=JSON.parse(opts.body);
+    calls.push(body);
+    if(!body.messages.length) return {};
+    const schema=body.format.properties;
+    let data;
+    if(schema.scene) data={scene,blocks:[...raw.blocks,{...raw.blocks[0],panel:2,sequence:1,region_id:3,text:'赤ちゃん'}]};
+    else if(schema.crop_1) data={crop_1:'ほら メリアも',crop_2:'持ってみて',crop_3:'赤ちゃん'};
+    else if(failDraft) {failDraft=false;data={translations:[]};}
+    else data={translations:['Mira','Sostenlo','Primavera','Bebé'].map((translation,id)=>({translation,id}))};
+    return {message:{content:JSON.stringify(data)}};
+  };
+  return calls;
+}
+test('Agile retains crop verification with one page upload and releases the private runner',async()=>{
+  for(const [translationMode,keep,pages] of [
+    ['agile',['10s','10s',0],1],['balanced',['10s','10s',0],2],['quality',['10s','10s','10s',0],3]
+  ]) {
+    const e=engine(),calls=mockRunner(e);
+    const result=await e.translate({...config,translationMode},'data:image/png;base64,YWJj',[]);
+    assert.deepEqual(calls.map(c=>c.keep_alive),keep);
+    assert.equal(calls.flatMap(c=>c.messages.flatMap(m=>m.images||[])).filter(i=>i==='YWJj').length,pages);
+    assert.equal(result.blocks.filter(b=>b.verified).length,3);
+    assert.equal(result.blocks.some(b=>b.trace),false);
+    if(translationMode==='agile') assert.match(calls.at(-1).messages.at(-1).content,/A family/);
+  }
+});
+test('Agile falls back to the original image without a scene or on invalid translation',async()=>{
+  for(const scene of ['','A family.']) {
+    const e=engine(),calls=mockRunner(e,scene,!!scene);
+    await e.translate({...config,translationMode:'agile'},'data:image/png;base64,YWJj',[]);
+    assert.deepEqual(calls.at(-1).messages.at(-1).images,['YWJj']);
+    assert.equal(calls.at(-1).keep_alive,0);
+  }
+});
+test('Private OCR failure requests unload without sending page data again',async()=>{
+  const e=engine(),calls=mockRunner(e);
+  e.recognizeText=async c=>{
+    await e.localChat(c,[{role:'user',content:'test'}],{properties:{scene:{}}},100);
+    throw Error('OCR failure');
+  };
+  await assert.rejects(e.translate(config,'data:image/png;base64,YWJj',[]),/OCR failure/);
+  assert.deepEqual(calls.at(-1),{model:'vision',messages:[],stream:false,keep_alive:0});
+});
