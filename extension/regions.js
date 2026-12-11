@@ -210,6 +210,27 @@ function findVerticalRegions(image, restore=false) {
     return {id:index+1,crop,textBox:normalized(bounds),repair,...normalized(layout)};
   });
 }
+// Columns can start at different heights within one row of dialogue.
+function orderCrops(regions, config) {
+  if (config.direction==='vertical' || (config.format==='manhua' && config.direction!=='rtl' && config.direction!=='ltr')) return regions;
+  const pending=regions.slice().sort((a,b)=>a.textBox.y-b.textBox.y);
+  const ordered=[];
+  while (pending.length) {
+    const row=[pending.shift()];
+    for (let i=0;i<pending.length;) {
+      const b=pending[i].textBox;
+      const sameRow=row.every(({textBox:a})=>{
+        const overlap=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+        return overlap>=0.45*Math.min(a.h,b.h) && (a.x+a.w<=b.x || b.x+b.w<=a.x);
+      });
+      if (sameRow) row.push(pending.splice(i,1)[0]);
+      else i++;
+    }
+    row.sort((a,b)=>config.direction==='ltr' ? a.x-b.x : b.x-a.x);
+    ordered.push(...row);
+  }
+  return ordered.map((region,i)=>({...region,id:i+1}));
+}
 async function prepareRegionCrops(image, config, needsSheet=true) {
   if (!['ja','zh-Hans','zh-Hant'].includes(config.sourceLang ?? 'ja') || config.format==='webcomic' || typeof OffscreenCanvas==='undefined' || typeof createImageBitmap==='undefined') return null;
   let bitmap;
@@ -220,7 +241,7 @@ async function prepareRegionCrops(image, config, needsSheet=true) {
     const canvas=new OffscreenCanvas(Math.round(bitmap.width*scale),Math.round(bitmap.height*scale));
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const regions=findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height),true);
+    const regions=orderCrops(findVerticalRegions(ctx.getImageData(0,0,canvas.width,canvas.height),true),config);
     if (!regions.length) return null;
     if (!needsSheet) return {regions};
     // Fixed cells keep labels out of the artwork and make source regions unambiguous.

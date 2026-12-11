@@ -181,3 +181,44 @@ test('Standard OCR cache retains text but no repair pixels',async()=>{
   assert.equal(vm.runInContext('ocrCache.values().next().value.blocks[0].repair',e),undefined);
   assert.equal((await read()).blocks[0].repair.pixels,'example');
 });
+
+test('Independent source cells correct a displaced question and a reply over the artwork',async()=>{
+  const e=engine();
+  const left={x:50,y:550,w:150,h:390,textBox:{x:80,y:590,w:90,h:310}};
+  const right={x:725,y:530,w:135,h:285,textBox:{x:740,y:570,w:108,h:204}};
+  const middle={x:594,y:635,w:108,h:185,textBox:{x:610,y:658,w:75,h:132}};
+  const detected=[left,right,middle];
+  const ordered=e.orderCrops(detected,config);
+  assert.deepEqual(Array.from(ordered,r=>[r.id,r.x]),[[1,725],[2,594],[3,50]]);
+  assert.deepEqual(Array.from(e.orderCrops(detected,{...config,direction:'ltr'}),r=>r.x),[50,594,725]);
+  e.prepareRegionCrops=async()=>({regions:ordered,image:'sheet'});
+  const question='どうすればいいか…わからない…', worry='もし怪我でもしたら…', reply='大丈夫よ ほら まずは肘で首をそっと支えて…';
+  const line=(region_id,sequence,text,bbox_2d=[0,0,0,0],kind='speech')=>
+    ({region_id,panel:2,sequence,text,bbox_2d,kind});
+  e.localChat=async (_c,m,schema)=>{
+    if (schema.properties.crop_1) {
+      assert.deepEqual(Array.from(m[0].images),['sheet']);
+      return JSON.stringify({crop_1:'ど…'+question,crop_2:worry,crop_3:reply.replaceAll(' ','')});
+    }
+    return JSON.stringify({scene:'Family',blocks:[
+      line(3,1,question),line(2,2,worry,undefined,'thought'),line(1,6,''),
+      line(0,3,reply,[270,650,555,770]),line(0,4,'でも',[680,810,755,860]),
+      line(0,5,'幸せな家族の光景…',[250,410,560,470],'caption')
+    ]});
+  };
+  const {blocks}=await e.recognizeText(config,'page',{source:'Japanese',from:'ja'});
+  const find=text=>blocks.find(b=>b.text===text);
+  assert.equal(find(question).x,right.x);
+  assert.equal(find(worry).x,middle.x);
+  assert.equal(find(reply).x,left.x);
+  assert.equal(find('でも').w,0);
+  assert.equal(find('幸せな家族の光景…').x,250);
+  assert.equal(blocks.filter(b=>b.verified).length,3);
+});
+test('Repeated words and incomplete checks cannot swap original anchors',async()=>{
+  const e=engine(),reading=e.anchoredReading(JSON.stringify(raw),regions,config);
+  const checked=e.verifyPlacement(reading,regions,{crop_1:'持ってみて',crop_2:'持ってみて'},config);
+  assert.equal(checked.blocks.some(b=>b.verified),false);
+  e.localChat=async()=>JSON.stringify({crop_1:'持ってみて'});
+  assert.equal(await e.checkCrops(config,reading,{regions,image:'sheet'}),reading);
+});
