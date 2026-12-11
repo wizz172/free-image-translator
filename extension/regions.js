@@ -158,6 +158,12 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
   const regions=groupRegions(columns,(a,b)=>{
     const gap=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
     const shared=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+    // An isolated horizontal mark can widen the bounding rectangle of a
+    // vertical column. Merge only physically overlapping, aligned columns.
+    if (textFirst && gap<0 && Math.abs(a.y-b.y)<=size &&
+        shared>=0.75*Math.min(a.h,b.h) && Math.min(a.h,b.h)>=size*2.5 &&
+        Math.min(a.w,b.w)<=size*1.7 && Math.max(a.w,b.w)<=size*4.25 &&
+        a.glyphCount>=3 && b.glyphCount>=3) return true;
     // Allow a missed leading glyph in one of two substantially aligned columns.
     const staggered=textFirst && gap<=size && Math.abs(a.y-b.y)<=size*2.1 &&
       shared>=0.7*Math.min(a.h,b.h) && Math.min(a.h,b.h)>=size*2 && Math.max(a.w,b.w)<=size*1.8;
@@ -289,12 +295,18 @@ async function prepareRegionCrops(image, config, needsSheet=true) {
     if (!regions.length) return null;
     if (!needsSheet) return {regions};
     // Fixed cells keep labels out of the artwork and make source regions unambiguous.
-    const cols=Math.min(4,regions.length),cellW=200,cellH=280;
+    const cols=Math.min(textFirst && regions.length<=6?3:4,regions.length);
+    const cellW=textFirst && regions.length<=6?240:200,cellH=280;
     const sheet=new OffscreenCanvas(cols*cellW,Math.ceil(regions.length/cols)*cellH);
     const draw=sheet.getContext('2d');
     draw.fillStyle='white';draw.fillRect(0,0,sheet.width,sheet.height);
     regions.forEach((region,i)=>{
       const x=(i%cols)*cellW,y=Math.floor(i/cols)*cellH,c=region.crop;
+      if (textFirst) {
+        draw.fillStyle='#e7ebf2';
+        draw.fillRect(x,y,cellW,31);
+        draw.fillRect(x,y,2,cellH);
+      }
       draw.fillStyle='black';draw.font='bold 20px sans-serif';draw.fillText('#'+region.id,x+10,y+24);
       const zoom=Math.min((cellW-20)/c.w,(cellH-45)/c.h,3);
       // Detect on a small canvas but read the original pixels of fine strokes.

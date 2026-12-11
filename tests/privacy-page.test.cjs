@@ -165,3 +165,17 @@ test('Overlapping viewport captures form a single page with exact row coverage',
   ctx.check=()=>{throw Error('cancelled')};
   await assert.rejects(ctx.assemblePage(tiles,page,0),/cancelled/);
 });
+test('Unplaced original lines open automatically with a source label',async()=>{
+  const r=reader(),port=await r.start();
+  port.onMessage.fire({result:{blocks:[
+    {x:0,y:0,w:0,h:0,original:'首を',text:'El cuello',regionId:3},
+    {x:0,y:0,w:0,h:0,original:'ほら',text:'Mira'}
+  ]}});
+  await tick();
+  const shadow=r.document.body.children.find(el=>el.shadow).shadow;
+  shadow.children[1].children[1].onclick();
+  const rows=shadow.children.at(-1).children.slice(2);
+  assert.ok(rows.every(row=>row.children[0].open));
+  assert.match(rows[0].children[0].children[0].textContent,/#3/);
+  assert.match(rows[1].children[0].children[0].textContent,/Adicional/);
+});

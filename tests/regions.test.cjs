@@ -461,3 +461,26 @@ test('A spatially separate repeated phrase is kept even when the wording is iden
   const r=e.completeTextPage(anchors,{blocks:[{text:'大丈夫よ',kind:'speech',x:110,y:510,w:70,h:150}]},regions,config);
   assert.equal(r.blocks.length,3);
 });
+
+test('A wider bottom mark does not split three aligned columns into overlapping crops',()=>{
+  const e=engine(),page=syntheticPage();
+  // A short line below the central column reaches under both neighbours.
+  for(let y=462;y<467;y++) for(let x=88;x<142;x++) {
+    const pos=(y*page.width+x)*4;
+    page.data[pos]=page.data[pos+1]=page.data[pos+2]=(y>=463&&y<=465&&x%10!==0)?0:255;
+  }
+  const cells=e.findVerticalRegions(page,false,true).filter(b=>b.textBox.y>400 && b.x<300);
+  assert.equal(cells.length,1);
+  assert.ok(cells[0].textBox.w>=80);
+});
+test('A longer unique reading without coordinates can restore the end of an instruction',()=>{
+  const e=engine(),boxes=regions.map(b=>({...b,estimatedChars:18}));
+  const anchors=e.textAnchors(boxes,{crop_1:'抱いてみて',crop_2:'肘で首を'});
+  const text='大丈夫よ ほら まずは肘で首をそっと支えて…';
+  const page={blocks:[{text,x:0,y:0,w:0,h:0,kind:'speech'}]};
+  const r=e.completeTextPage(anchors,page,boxes,config);
+  assert.equal(r.blocks.length,2);
+  assert.equal(r.blocks.find(b=>b.regionId===2).text,text);
+  assert.equal(r.blocks.find(b=>b.regionId===2).x,100);
+  assert.equal(e.completeTextPage(anchors,{blocks:[{...page.blocks[0],text:'抱いてみて '+text}]},boxes,config).blocks.length,3);
+});
