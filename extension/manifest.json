@@ -27,7 +27,7 @@
     }
   },
   "minimum_chrome_version": "116",
-  "version_name": "2.8.0 beta · 2026-12-11.12",
+  "version_name": "2.8.0 beta · 2026-12-11.13",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:11434 https://generativelanguage.googleapis.com; worker-src 'self'"
   },

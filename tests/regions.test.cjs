@@ -484,3 +484,31 @@ test('A longer unique reading without coordinates can restore the end of an inst
   assert.equal(r.blocks.find(b=>b.regionId===2).x,100);
   assert.equal(e.completeTextPage(anchors,{blocks:[{...page.blocks[0],text:'抱いてみて '+text}]},boxes,config).blocks.length,3);
 });
+test('Vertical Japanese rejoins names and verbs inside a single OCR item',()=>{
+  const e=engine();
+  assert.equal(e.continuousJapanese('ほら\r\nメ\nル\nア\nリ\nア\nも'),'ほらメルアリアも');
+  assert.equal(e.continuousJapanese('抱\nい\nて\nみ\nて'),'抱いてみて');
+  assert.equal(e.continuousJapanese('Hi\nthere'),'Hi\nthere');
+});
+test('Coincident ink duplicates collapse, separate repetitions survive',()=>{
+  const e=engine(),boxes=[...regions,{...regions[1],id:3}];
+  const a=e.textAnchors(boxes,{crop_1:'首を',crop_2:'首を',crop_3:'首\nを'});
+  assert.equal(e.completeTextPage(a,{blocks:[]},boxes,config).blocks.length,2);
+});
+test('A conditional ending stays visible and joins a prefix only at the same location',async()=>{
+  const e=engine(),boxes=[{...regions[0],estimatedChars:4}];
+  e.localChat=async()=>JSON.stringify({crop_1:'し\nた\nら…'});
+  const extra={...boxes[0].textBox,text:'もし怪我でも',kind:'thought'};
+  const prepared={regions:boxes,image:'sheet',supplement:async()=>{throw Error('unexpected mask')}};
+  const r=await e.readTextFirst(config,prepared,async prompt=>{
+    assert.equal(prompt,'read');
+    return {blocks:[extra]};
+  },'read');
+  assert.equal(r.partialPage,undefined);
+  assert.equal(r.blocks.length,1);
+  assert.equal(e.continuousJapanese(r.blocks[0].text),"もし怪我でもしたら…");
+  const larger=[{...boxes[0],estimatedChars:9}];
+  const a=e.textAnchors(larger,{crop_1:'したら…'});
+  assert.equal(e.completeTextPage(a,{blocks:[extra]},larger,config).blocks[0].text,'もし怪我でもしたら…');
+  assert.equal(e.completeTextPage(a,{blocks:[{...extra,x:0}]},larger,config).blocks.length,2);
+});
