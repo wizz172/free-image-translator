@@ -139,7 +139,7 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
   const minGlyph=Math.max(2,Math.round(width/200));
   const minArea=Math.max(3,Math.round(8*(width/800)**2));
   const halo=Math.max(1,Math.round(width/400));
-  const glyphs=[], marks=[], maxSize=Math.max(18,Math.min(width,height)*0.045);
+  const glyphs=[], marks=[], maxSize=Math.max(18,Math.min(width,height)*(textFirst?0.055:0.045));
   connectedPixels(dark,width,height,(box,pixels)=>{
     if (box.w>maxSize || box.h>maxSize || box.area<2) return;
     // Dark letters on pale paper or a pale outline. Long drawing strokes are excluded.
@@ -214,6 +214,12 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
   }
   const candidates=regions.filter(b=>b.w<width*0.45 && b.h<height*0.65 && b.glyphCount>=4);
   if (candidates.length>24) return [];
+  // A narrow column already covered by a wider crop needs no second ID.
+  if(textFirst) for(let i=candidates.length-1;i>=0;i--) {
+    const b=candidates[i];
+    if(candidates.some(a=>a.w>=b.w*1.6 && a.h>=b.h &&
+        overlapArea(a,b)>=b.w*b.h*0.95)) candidates.splice(i,1);
+  }
   // A closed pale region can provide extra horizontal room inside an outlined balloon.
   const barrier = new Uint8Array(dark.length);
   for(let p=0;p<barrier.length;p++) barrier[p]=Math.min(data[p*4],data[p*4+1],data[p*4+2])<140;

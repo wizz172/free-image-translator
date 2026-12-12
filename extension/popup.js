@@ -164,6 +164,7 @@ function displayReport(report,busy) {
     line.textContent=t('Grupos de texto leídos')+' '+report.recognized+' / '+report.groups+(report.extras!=null?' · '+t('Adicionales')+' '+report.extras:'');
     $('phases').append(line);
     const notes=[];
+    if(report.ocrLimited) notes.push(t('OCR alcanzó el límite de salida'));
     if(report.sheetIncomplete) notes.push(t('Respuesta de recortes incompleta'));
     if(report.sheetFailed) notes.push(t('Error al leer recortes'));
     if(report.pageFallback) notes.push(t('Se usó la página completa'));

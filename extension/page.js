@@ -15,7 +15,7 @@ function addMetrics(m) {
   if(report.model!==m.model || report.mode!==m.mode) report.mixed=true;
   report.sections++;
   if (m.partialPage) report.partial=true;
-  for(const flag of ["sheetIncomplete","sheetFailed","pageFallback"]) if(m[flag]) report[flag]=true;
+  for(const flag of ["sheetIncomplete","sheetFailed","pageFallback","ocrLimited"]) if(m[flag]) report[flag]=true;
   if (m.groups) {
     report.extras=(report.extras??0)+(m.extras??0);
     report.groups=(report.groups??0)+m.groups;

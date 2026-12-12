@@ -3,6 +3,7 @@ globalThis.fitText = (() => {
   const english = {
     "Adicional": "Additional",
     "Adicionales": "Additional",
+    "OCR alcanzó el límite de salida": "OCR reached the output limit",
     "Respuesta de recortes incompleta": "Incomplete crop response",
     "Error al leer recortes": "Crop reading failed",
     "Se usó la página completa": "Used full page",

@@ -597,3 +597,37 @@ test('Japanese vocabulary guidance is restricted to matching lines and language'
   assert.equal(terms('es').length,2);
   assert.equal(terms('de').length,0);
 });
+
+test('Short supplemental OCR keeps complete captions on truncation without a third call',async()=>{
+  const e=engine(),metrics={},calls=[];
+  const caption={kind:'caption',text:'物語「始まり」',bbox_2d:[300,300,500,350]};
+  e.localChat=async(c,m,s,budget)=>{
+    calls.push(budget);
+    if(s.properties.crop_1) return JSON.stringify({crop_1:'それでは',crop_2:'受賞者は'});
+    return '{"blocks":['+JSON.stringify(caption)+',{"text":"未';
+  };
+  const r=await e.recognizeText({...config,textFirst:true,metrics},'page',{source:'Japanese'},
+    {regions,image:'sheet',supplement:async()=> 'masked'});
+  assert.deepEqual(calls,[512,768]);
+  assert.equal(r.blocks.length,3);
+  assert.equal(r.blocks.find(b=>b.kind==='caption').text,caption.text);
+  assert.equal(r.partialPage,true);
+  assert.equal(metrics.partialPage,true);
+});
+test('A numbered tail with a shared particle reattaches without duplicating the particle',()=>{
+  const e=engine(),cells=[
+    {...regions[1],textBox:{x:100,y:450,w:100,h:240}},
+    {...regions[0],textBox:{x:134,y:700,w:30,h:54}}
+  ];
+  const a=e.textAnchors(cells,{crop_2:'まずは肘でそっと支えて…',crop_1:'で首を'});
+  const r=e.completeTextPage(a,{blocks:[]},cells,config);
+  assert.equal(r.blocks.length,1);
+  assert.equal(r.blocks[0].text,'まずは肘で首をそっと支えて…');
+  assert.equal(r.blocks[0].regionId,2);
+});
+test('Report the actual OCR token limit independent of timing',async()=>{
+  const e=engine(),metrics={phases:{},tokens:0,seconds:0};
+  e.request=async()=>({message:{content:'{}'},eval_count:768,stopReason:'length'});
+  await e.localChat({...config,metrics},[],{},768);
+  assert.equal(metrics.ocrLimited,true);
+});
