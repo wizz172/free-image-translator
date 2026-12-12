@@ -295,18 +295,12 @@ async function prepareRegionCrops(image, config, needsSheet=true) {
     if (!regions.length) return null;
     if (!needsSheet) return {regions};
     // Fixed cells keep labels out of the artwork and make source regions unambiguous.
-    const cols=Math.min(textFirst && regions.length<=6?3:4,regions.length);
-    const cellW=textFirst && regions.length<=6?240:200,cellH=280;
+    const cols=Math.min(4,regions.length),cellW=200,cellH=280;
     const sheet=new OffscreenCanvas(cols*cellW,Math.ceil(regions.length/cols)*cellH);
     const draw=sheet.getContext('2d');
     draw.fillStyle='white';draw.fillRect(0,0,sheet.width,sheet.height);
     regions.forEach((region,i)=>{
       const x=(i%cols)*cellW,y=Math.floor(i/cols)*cellH,c=region.crop;
-      if (textFirst) {
-        draw.fillStyle='#e7ebf2';
-        draw.fillRect(x,y,cellW,31);
-        draw.fillRect(x,y,2,cellH);
-      }
       draw.fillStyle='black';draw.font='bold 20px sans-serif';draw.fillText('#'+region.id,x+10,y+24);
       const zoom=Math.min((cellW-20)/c.w,(cellH-45)/c.h,3);
       // Detect on a small canvas but read the original pixels of fine strokes.

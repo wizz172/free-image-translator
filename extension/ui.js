@@ -3,6 +3,9 @@ globalThis.fitText = (() => {
   const english = {
     "Adicional": "Additional",
     "Adicionales": "Additional",
+    "Respuesta de recortes incompleta": "Incomplete crop response",
+    "Error al leer recortes": "Crop reading failed",
+    "Se usó la página completa": "Used full page",
     "Lectura de recortes": "Crop recognition",
     "Ubicar por texto · experimental": "Position by text · experimental",
     "Grupos de texto leídos": "Text groups read",

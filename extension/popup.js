@@ -163,6 +163,15 @@ function displayReport(report,busy) {
     const line=document.createElement('small');
     line.textContent=t('Grupos de texto leídos')+' '+report.recognized+' / '+report.groups+(report.extras!=null?' · '+t('Adicionales')+' '+report.extras:'');
     $('phases').append(line);
+    const notes=[];
+    if(report.sheetIncomplete) notes.push(t('Respuesta de recortes incompleta'));
+    if(report.sheetFailed) notes.push(t('Error al leer recortes'));
+    if(report.pageFallback) notes.push(t('Se usó la página completa'));
+    if(notes.length) {
+      const note=document.createElement('small');
+      note.textContent=notes.join(' · ');
+      $('phases').append(note);
+    }
   }
   const placement=report.placement;
   if (placement && (placement.unlocated || placement.space)) {

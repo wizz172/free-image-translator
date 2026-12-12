@@ -512,3 +512,54 @@ test('A conditional ending stays visible and joins a prefix only at the same loc
   assert.equal(e.completeTextPage(a,{blocks:[extra]},larger,config).blocks[0].text,'もし怪我でもしたら…');
   assert.equal(e.completeTextPage(a,{blocks:[{...extra,x:0}]},larger,config).blocks.length,2);
 });
+
+test('Truncated crop response retains only closed fields, including escaped text',async()=>{
+  const e=engine(),metrics={};
+  let budget;
+  e.localChat=async(c,m,s,n)=>{budget=n;return '{"crop_1":"ほら\\nメリアも","crop_2":"抱い';};
+  const result=await e.readTextFirst({...config,metrics},{regions,image:'sheet'},async()=>({blocks:[
+    {kind:'speech',text:'抱いてみて',...regions[1].textBox}
+  ]}),'read');
+  assert.equal(metrics.sheetIncomplete,true);
+  assert.equal(metrics.recognized,1);
+  assert.equal(result.blocks.length,2);
+  assert.equal(result.blocks.find(b=>b.regionId===1).text,'ほら\nメリアも');
+  assert.equal(result.blocks.find(b=>b.regionId===2).text,'抱いてみて');
+  assert.equal(budget,512);
+  for(const text of ['{"crop_2":"unfinished','{"crop_99":"不明",','{"data":{"crop_1":"不明"}}'])
+    assert.equal(e.completeCells(text,['crop_1','crop_2']),null);
+});
+
+test('Zero of six crops uses the page once, preserving unique IDs and actual caption bounds',async()=>{
+  const e=engine(),metrics={},calls=[];
+  const cells=Array.from({length:6},(_,i)=>({...regions[0],id:i+1,x:800-i*140,
+    textBox:{...regions[0].textBox,x:810-i*140}}));
+  e.localChat=async(c,m,s)=>{
+    calls.push(m[0].images[0]);
+    if(s.properties.crop_1) throw Error('sheet failed');
+    assert.ok(s.properties.blocks.items.properties.region_id);
+    return JSON.stringify(raw);
+  };
+  const result=await e.recognizeText({...config,textFirst:true,metrics},'page',{source:'Japanese',from:'ja'},{regions:cells,image:'sheet'});
+  assert.deepEqual(calls,['sheet','page']);
+  assert.equal(metrics.recognized,0);
+  assert.equal(metrics.groups,6);
+  assert.equal(metrics.sheetFailed,true);
+  assert.equal(metrics.pageFallback,true);
+  assert.equal(metrics.extras,3);
+  assert.equal(result.blocks.find(b=>b.regionId===2).x,660);
+  assert.equal(result.blocks.find(b=>b.regionId===1).x,800);
+  assert.equal(result.blocks.find(b=>b.kind==='caption').x,250);
+});
+
+test('Interrupted streaming is recoverable only for a requested local crop sheet',async()=>{
+  const e=engine();
+  Object.assign(e,{TextDecoder,AbortSignal});
+  const content='{"crop_1":"はい","crop_2":"';
+  e.fetch=async()=>({ok:true,status:200,body:new Response(JSON.stringify({message:{content}})+'\n').body});
+  const url='http://127.0.0.1:11434/api/chat';
+  const r=await e.request(url,{streamResponse:true,allowPartialSheet:true},'local');
+  assert.equal(r.interrupted,true);
+  assert.equal(r.message.content,content);
+  await assert.rejects(e.request(url,{streamResponse:true},'local'),/inválida/);
+});
