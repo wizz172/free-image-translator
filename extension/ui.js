@@ -3,6 +3,7 @@ globalThis.fitText = (() => {
   const english = {
     "Adicional": "Additional",
     "Imagen original": "Original image",
+    "Captura a escala fija": "Fixed-scale capture",
     "Captura de pantalla": "Screen capture",
     "Región seleccionada": "Selected region",
     "Adicionales": "Additional",

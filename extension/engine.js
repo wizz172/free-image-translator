@@ -127,7 +127,7 @@ async function localChat(c,messages,format,num_predict,last=false,phase='ocr') {
     onFirstToken:()=>{if(stats && !stats.memory) void sampleMemory(stats);},
     method:'POST',streamResponse:true,allowPartialSheet:(phase==='check' && c.textFirst===true) || format===supplementSchema,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({model:c.localModel,messages,stream:true,think:false,format,keep_alive,
-      options:{temperature:0.1,num_ctx:8192,num_predict}})
+      options:{temperature:0.1,seed:42,num_ctx:8192,num_predict}})
   },'local');
     if (stats) {
       if(j.interrupted && format===supplementSchema) stats.partialPage=true;
@@ -723,6 +723,9 @@ async function readTextFirst(c,prepared,read,prompt) {
     page={scene:'',blocks:[],partialPage:true};
     if(c.metrics) c.metrics.partialPage=true;
   }
+  // Standalone supplemental ellipses need no translated overlay.
+  // Keep punctuation within dialogue and all original artwork intact.
+  page={...page,blocks:page.blocks.filter(b=>!/^([.…。・．\s])+$/u.test(b.text))};
   const combined=completeTextPage(anchors,page,prepared.regions,c);
   if (c.metrics) c.metrics.extras=combined.blocks.filter(b=>!b.verified).length;
   return combined;

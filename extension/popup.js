@@ -161,7 +161,8 @@ function displayReport(report,busy) {
   $('phases').replaceChildren();
   if(report.inputKind) {
     const input=document.createElement('small');
-    input.textContent=t(report.inputKind==='original'?'Imagen original':report.inputKind==='screen'?'Captura de pantalla':'Región seleccionada');
+    input.textContent=t(report.inputKind==='fixed'?'Captura a escala fija':report.inputKind==='original'?'Imagen original':report.inputKind==='screen'?'Captura de pantalla':'Región seleccionada');
+    if(report.inputSize) input.textContent+=' · '+report.inputSize.join(' × ')+' px';
     $('phases').append(input);
   }
   if(report.groups) {

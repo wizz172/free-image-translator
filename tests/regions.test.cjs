@@ -701,3 +701,14 @@ test('Review retains a draft that preserved an explicit Japanese anatomy term',(
   assert.equal(e.preserveTerms(draft,bad,e.languagePair(config))[0],draft[0]);
   assert.equal(e.preserveTerms(draft,good,e.languagePair(config))[0],good[0]);
 });
+test('Supplemental dots leave artwork untouched and sentence punctuation survives',async()=>{
+  const e=engine();
+  e.localChat=async()=>JSON.stringify({crop_1:'ほら…',crop_2:'抱いてみて'});
+  const r=await e.readTextFirst(config,{regions,image:'sheet'},async()=>({blocks:[
+    {text:'...',kind:'other'},{text:'…',kind:'speech'},
+    {text:'春の日…',kind:'caption',x:300,y:400,w:120,h:40}
+  ]}),'read');
+  assert.equal(r.blocks.length,3);
+  assert.ok(r.blocks.some(b=>b.text==='ほら…'));
+  assert.ok(r.blocks.some(b=>b.text==='春の日…'));
+});

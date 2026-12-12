@@ -180,3 +180,37 @@ test('Unplaced original lines open automatically with a source label',async()=>{
   assert.match(rows[0].children[0].children[0].textContent,/#3/);
   assert.match(rows[1].children[0].children[0].textContent,/Adicional/);
 });
+
+test('Automatic screen capture keeps physical page dimensions at 75% and 100% and removes its stage',async()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../extension/page.js'),'utf8');
+  const section=code.slice(code.indexOf('function fitsPage('),code.indexOf('async function directTiles('));
+  for(const zoom of [1,0.75]) for(const border of [true,false]){
+    const strips=[];
+    let removed=false,listener=false;
+    const output={getContext:()=>({
+      drawImage(_img,x,y,w,h,dx,dy){if(w>1)strips.push([x,y,w,h,dx,dy]);},
+      getImageData(){return {data:border?[22,202,178,255]:[0,0,0,0]};}
+    }),toDataURL:()=> 'png'};
+    const ctx=vm.createContext({
+      innerWidth:1440/zoom,innerHeight:900/zoom,check(){},pause:async()=>{},
+      requestAnimationFrame:fn=>fn(),send:async()=>({data:'screen'}),
+      Image:class {width=1440;height=900;async decode(){}},
+      window:{devicePixelRatio:zoom,addEventListener(){listener=true;},removeEventListener(){listener=false;}},
+      document:{createElement(){return output;},documentElement:{append(){}}},
+      el:()=>({isConnected:true,attachShadow:()=>({append(){}}),remove(){removed=true;},
+        getContext:()=>({fillRect(){},save(){},beginPath(){},rect(){},clip(){},drawImage(){},restore(){}})})
+    });
+    vm.runInContext(section,ctx);
+    const fixed=await ctx.fixedCapture({naturalWidth:1200,naturalHeight:1800},0);
+    if(border){
+      assert.deepEqual(Array.from(fixed.size),[960,1440]);
+      assert.deepEqual(strips,[[240,32,960,836,0,0],[240,32,960,604,0,836]]);
+    }else{
+      assert.equal(fixed,null);
+      assert.equal(strips.length,0);
+    }
+    assert.equal(removed,true);
+    assert.equal(listener,false);
+    assert.equal(ctx.capturePlan(900,3600,1440,900,1),null);
+  }
+});
