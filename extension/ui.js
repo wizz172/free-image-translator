@@ -3,6 +3,8 @@ globalThis.fitText = (() => {
   const english = {
     "Adicional": "Additional",
     "Adicionales": "Additional",
+    "Bloques sin traducir": "Untranslated blocks",
+    "Bloques reintentados": "Retried blocks",
     "OCR alcanzó el límite de salida": "OCR reached the output limit",
     "Respuesta de recortes incompleta": "Incomplete crop response",
     "Error al leer recortes": "Crop reading failed",
@@ -180,6 +182,7 @@ globalThis.fitText = (() => {
     ];
     for (const [source, target] of prefixes) {
       if (message.startsWith(source)) return target + message.slice(source.length)
+        .replace('Ningún bloque superó la validación de idioma e identificador.', 'No block passed language and ID validation.')
         .replace('. Detectados: ', '. Detected: ')
         .replace('. No se ha cubierto la imagen.', '. No overlay was applied.')
         .replace('Prueba un recorte más pequeño.', 'Try a smaller crop.')

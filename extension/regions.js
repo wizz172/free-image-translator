@@ -128,17 +128,19 @@ function recoverColumnTails(clusters,parts,size,dark,width) {
 function findVerticalRegions(image, restore=false, textFirst=false) {
   const {data,width,height} = image;
   if (width*height>1600000 || width<80 || height<80) return [];
+  // Downsampling softens glyph edges and their white surround.
+  const small=textFirst && width<600;
   const ink = restore ? new Uint8Array(width*height) : null;
   const dark = new Uint8Array(width*height), white = new Uint8Array(dark.length);
   for (let p=0;p<dark.length;p++) {
     const r=data[p*4],g=data[p*4+1],b=data[p*4+2];
     const lo=Math.min(r,g,b),hi=Math.max(r,g,b);
-    dark[p]=hi<125;
-    white[p]=lo>195 && hi-lo<45;
+    dark[p]=hi<(small?145:125);
+    white[p]=lo>(small?180:195) && hi-lo<45;
   }
   const minGlyph=Math.max(2,Math.round(width/200));
   const minArea=Math.max(3,Math.round(8*(width/800)**2));
-  const halo=Math.max(1,Math.round(width/400));
+  const halo=Math.max(small?2:1,Math.round(width/400));
   const glyphs=[], marks=[], maxSize=Math.max(18,Math.min(width,height)*(textFirst?0.055:0.045));
   connectedPixels(dark,width,height,(box,pixels)=>{
     if (box.w>maxSize || box.h>maxSize || box.area<2) return;
@@ -212,7 +214,9 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
       m.y>=region.y-size*0.4 && m.y+m.h<=region.y+region.h+size*1.6);
     Object.assign(region,regionUnion([region,...punctuation]));
   }
-  const candidates=regions.filter(b=>b.w<width*0.45 && b.h<height*0.65 && b.glyphCount>=4);
+  // Leave tiny fragments to the full page pass when larger lines exist.
+  const substantial=small && regions.filter(b=>b.h>=size*5 && b.glyphCount>=4).length>=3;
+  const candidates=regions.filter(b=>(!substantial || b.h>=size*3.2 || b.w>=size*1.6) && b.w<width*0.45 && b.h<height*0.65 && b.glyphCount>=4);
   if (candidates.length>24) return [];
   // A narrow column already covered by a wider crop needs no second ID.
   if(textFirst) for(let i=candidates.length-1;i>=0;i--) {

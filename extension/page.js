@@ -14,7 +14,8 @@ function addMetrics(m) {
   if (!report) report={model:m.model,mode:m.mode,sections:0,phases:{},tokens:0,seconds:0};
   if(report.model!==m.model || report.mode!==m.mode) report.mixed=true;
   report.sections++;
-  if (m.partialPage) report.partial=true;
+  for(const key of ['retried','untranslated']) if(m[key]) report[key]=(report[key]||0)+m[key];
+  if (m.partialPage || m.untranslated) report.partial=true;
   for(const flag of ["sheetIncomplete","sheetFailed","pageFallback","ocrLimited"]) if(m[flag]) report[flag]=true;
   if (m.groups) {
     report.extras=(report.extras??0)+(m.extras??0);
@@ -250,6 +251,7 @@ let message;
 if (failed.length) message=t('Traducción parcial: fallaron las secciones ')+failed.map(f=>f.n).join(', ')+'. '+failed[0].error;
 else if (!blocks.length) message=t('No se detectó texto legible.');
 else if (!unplaced) message=t('Imagen procesada: ')+tiles.length+t(' sección(es).');
+if(report?.untranslated) message=(message?message+' ':'')+t('Bloques sin traducir')+' '+report.untranslated+'.';
 if (unplaced) message=(message ? message+' ' : '')+t('Abre Leer texto para colocar los bloques pendientes.');
 if (reviewSkipped) message+=t(' Alguna revisión adicional no estuvo disponible.');
 if(report){report.elapsed=Date.now()-startedAt;report.partial=!!failed.length || !!report.partial;}

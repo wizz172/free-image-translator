@@ -174,6 +174,11 @@ function displayReport(report,busy) {
       $('phases').append(note);
     }
   }
+  if(report.retried || report.untranslated) {
+    const note=document.createElement('small');
+    note.textContent=t('Bloques reintentados')+' '+(report.retried||0)+' · '+t('Bloques sin traducir')+' '+(report.untranslated||0);
+    $('phases').append(note);
+  }
   const placement=report.placement;
   if (placement && (placement.unlocated || placement.space)) {
     const note=document.createElement('small');

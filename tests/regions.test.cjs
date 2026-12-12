@@ -631,3 +631,41 @@ test('Report the actual OCR token limit independent of timing',async()=>{
   await e.localChat({...config,metrics},[],{},768);
   assert.equal(metrics.ocrLimited,true);
 });
+
+test('A bad translation retries only its original ID without moving good neighbours',async()=>{
+  for(const retry of ['Premio','受賞者',null]){
+    const e=engine(),calls=[],metrics={};
+    e.recognizeText=async()=>({scene:'An award',blocks:['こんにちは','受賞者','世界'].map((text,i)=>({text,x:100*i,y:30,w:90,h:60}))});
+    e.localChat=async(c,m,s)=>{
+      const input=JSON.parse(m.at(-1).content.split('\n').at(-1));
+      calls.push(input.map(b=>b.id));
+      if(calls.length===1)return JSON.stringify({translations:[{id:2,translation:'Mundo'},{id:0,translation:'Hola'},{id:1,translation:'受賞者'}]});
+      assert.deepEqual(Array.from(s.properties.translations.items.properties.id.enum),[1]);
+      if(!retry) throw Error('interrupted retry');
+      return JSON.stringify({translations:[{id:0,translation:'Otro'},{id:1,translation:retry}]});
+    };
+    const r=await e.runSection({...config,translationMode:'balanced',metrics},'page',e.languagePair(config),[]);
+    assert.deepEqual(calls,[[0,1,2],[1]]);
+    assert.equal(r.blocks[0].text,'Hola');
+    assert.equal(r.blocks.at(-1).x,200);
+    assert.equal(r.blocks.at(-1).text,'Mundo');
+    assert.equal(r.blocks.length,retry==='Premio'?3:2);
+    assert.equal(metrics.retried,1);
+    assert.equal(metrics.untranslated||0,retry==='Premio'?0:1);
+  }
+});
+test('Repeated or unknown IDs do not overwrite an unrelated translation',()=>{
+  const e=engine();
+  const r=e.collectTranslations(JSON.stringify({translations:[
+    {id:1,translation:'Hola'},{id:1,translation:'Adiós'},{id:0,translation:'Hoy'},{id:77,translation:'Otro'}
+  ]}),[{text:'今日'},{text:'こんにちは'}],e.languagePair(config),[0,1]);
+  assert.deepEqual([...r.keys()],[0]);
+});
+test('All invalid outputs leave the page untouched and stop after one retry',async()=>{
+  const e=engine();
+  let count=0;
+  e.recognizeText=async()=>({blocks:[{text:'今日'}]});
+  e.localChat=async()=>{count++;return '{"translations":[{"id":0,"translation":"今日"}]}';};
+  await assert.rejects(e.runSection(config,'page',e.languagePair(config),[]),/Ningún bloque/);
+  assert.equal(count,2);
+});

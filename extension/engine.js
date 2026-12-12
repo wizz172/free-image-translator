@@ -62,7 +62,36 @@ function normalize(t, includeScene=false, layout, translated=false) {
 function geminiURL(c){if(c.privateMode!==false)throw Error('El modo privado requiere una sesión local.');if(!c.geminiKey)throw Error('Abre el traductor y guarda una clave de Google AI Studio.');if(!/^[a-zA-Z0-9._-]+$/.test(c.geminiModel))throw Error('Nombre de modelo inválido.');return 'https://generativelanguage.googleapis.com/v1beta/models/'+c.geminiModel+':generateContent';}
 async function gemini(c,parts,structured=true){const j=await request(geminiURL(c),{method:'POST',headers:{'x-goog-api-key':c.geminiKey,'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:structured?{responseMimeType:'application/json',responseSchema:schema,maxOutputTokens:8192,temperature:0.2}:{maxOutputTokens:128}})},'gemini');const text=j.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(!text)throw Error('Gemini no devolvió texto. '+(j.promptFeedback?.blockReason||j.candidates?.[0]?.finishReason||''));return text;}
 const translationSchema={type:'object',properties:{translations:{type:'array',items:{type:'object',properties:{id:{type:'integer'},translation:{type:'string'}},required:['id','translation']}}},required:['translations']};
-function parseTranslations(t,source,pair){let j;try{j=JSON.parse(t.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));}catch{return null;}if(!Array.isArray(j?.translations)||j.translations.length!==source.length)return null;const map=new Map();for(const v of j.translations){if(!Number.isInteger(v?.id)||v.id<0||v.id>=source.length||map.has(v.id)||!validTarget(v.translation,pair,source[v.id].text))continue;map.set(v.id,v.translation.trim());}if(map.size!==source.length)return null;return source.map((b,i)=>({...b,original:b.original??b.text,text:map.get(i)}));}
+// Never use array position as a substitute for the original spatial ID.
+function collectTranslations(t,source,pair,ids) {
+  const accepted=new Map(), seen=new Set(), allowed=new Set(ids);
+  let data;
+  try { data=JSON.parse(t.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')); }
+  catch { return accepted; }
+  if(!Array.isArray(data?.translations)) return accepted;
+  for(const item of data.translations) {
+    const id=item?.id;
+    if(!allowed.has(id)) continue;
+    if(seen.has(id)) {accepted.delete(id);continue;}
+    seen.add(id);
+    const b=source[id];
+    if(!validTarget(item.translation,pair,b.text)) continue;
+    accepted.set(id,{...b,original:b.original??b.text,text:item.translation.trim()});
+  }
+  return accepted;
+}
+function parseTranslations(t,source,pair) {
+  const accepted=collectTranslations(t,source,pair,source.map((_,i)=>i));
+  return accepted.size===source.length ? source.map((_,i)=>accepted.get(i)) : null;
+}
+function retrySchema(ids) {
+  const items=translationSchema.properties.translations.items;
+  return {type:'object',required:['translations'],properties:{translations:{
+    type:'array',minItems:ids.length,maxItems:ids.length,
+    items:{...items,properties:{...items.properties,id:{type:'integer',enum:ids}}}
+  }}};
+}
+
 // Read only the active model’s memory split. Never wait for this optional probe.
 async function sampleMemory(metrics) {
   try {
@@ -862,18 +891,40 @@ const system=`You are a professional multilingual translator and comic dialogue 
 const sceneReference = recognized.scene ? 'Visual observation (reference only; verify against the image and dialogue): ' + JSON.stringify(recognized.scene) + '\n' : '';
 const priorReference=(prior.length?'Previous section (reference only, may overlap): '+JSON.stringify(prior)+'\n':'');
 const reference=sceneReference+priorReference;
-for(let attempt=0;attempt<2;attempt++){const instruction=attempt?`Previous output failed validation. Translate ALL blocks into ${pair.target} in the correct writing system. Do not copy source dialogue.`:`Translate these blocks into ${pair.target}.`;// In agile mode use the visual scene already read by OCR. Retry with pixels if necessary.
+const accepted=new Map(),ids=original.map((_,i)=>i);
+for(let attempt=0;attempt<2;attempt++){
+  const pending=ids.filter(id=>!accepted.has(id));
+  const input=attempt?JSON.stringify(JSON.parse(source).filter(b=>!accepted.has(b.id))):source;
+  const instruction=attempt
+    ? `Translate ONLY the supplied IDs ${pending.join(', ')} into ${pair.target}. Keep the ID numbers exactly. Use target-script spelling for names and sounds. Never copy Japanese characters into Latin-script translations.`
+    : `Translate these blocks into ${pair.target}.`;
   const useScene=mode==='agile' && !!recognized.scene?.trim() && !attempt;
-  const prompt=useScene ? instruction+' Use the visual observation and neighbouring lines as context. No image is attached.\n'+
-    'Visual observation: '+JSON.stringify(recognized.scene)+'\n'+priorReference+source : instruction+'\n'+reference+source;
-  const t=await localChat(c,[{role:'system',content:system},{role:'user',content:prompt,
-    ...(useScene ? {} : {images:[image]})}],translationSchema,4096,mode!=='quality','translate');const result=parseTranslations(t,original,pair);if(result){
+  const prompt=instruction+'\n'+reference+input;
+  if(attempt && c.metrics) c.metrics.retried=pending.length;
+  try {
+    const t=await localChat(c,[{role:'system',content:system},{role:'user',content:prompt,
+      ...(useScene ? {} : {images:[image]})}],attempt?retrySchema(pending):translationSchema,
+      attempt?Math.min(4096,Math.max(512,pending.length*192)):4096,mode!=='quality','translate');
+    for(const [id,block] of collectTranslations(t,original,pair,pending)) accepted.set(id,block);
+  } catch(error) {
+    if(!accepted.size) throw error;
+    break;
+  }
+  if(accepted.size===ids.length) break;
+}
+if(accepted.size){
+  const result=ids.filter(id=>accepted.has(id)).map(id=>accepted.get(id));
+  if(result.length<original.length) {
+    if(c.metrics) c.metrics.untranslated=original.length-result.length;
+    // Keep missing areas untouched. A compacted list would shift IDs during review.
+    return localResult(result,result,recognized.scene,mode==='quality'?'skipped':'off',c.privateMode);
+  }
   if(mode!=='quality')return localResult(result, result, recognized.scene, 'off', c.privateMode);
   // A review is optional: preserve a validated first translation if review fails.
   try{const draft=dialogueInput(original, result);const revised=await localChat(c,[{role:'system',content:system},{role:'user',content:`Review the proposed translations against their originals and context. If a short draft lost the action, object, or a person’s name present in the original, restore it. Do not shorten a full instruction to an interjection. Correct mistranslations, awkward literal wording, inconsistent names, missing negation, tense, and grammatical errors. Keep accurate translations unchanged. Do not change IDs or add details. Check who is speaking, who is addressed, and who or what receives the action. Return every ID in translations.\n${reference}${draft}`,images:[image]}],translationSchema,4096,true,'review');const checked=parseTranslations(revised,original,pair);if(checked)return localResult(checked, result, recognized.scene, 'applied', c.privateMode);}catch { /* Keep the validated draft when review fails. */ }
   return localResult(result, result, recognized.scene, 'skipped', c.privateMode);
-}}
-throw Error('El modelo no produjo una traducción válida a '+pair.label+'. No se ha cubierto la imagen. Prueba un recorte más pequeño.');}
+}
+throw Error('El modelo no produjo una traducción válida a '+pair.label+'. No se ha cubierto la imagen. Ningún bloque superó la validación de idioma e identificador.');}
 async function translate(c,image,context){const pair=languagePair(c);const m=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(image);if(!m)throw Error('Captura inválida.');let result;if(c.privateMode!==false && c.provider!=='local')throw Error('El modo privado requiere una sesión local.');if(c.provider==='local'){
     const metrics={model:c.localModel,mode:c.translationMode||(c.reviewQuality===false?'balanced':'quality'),
       phases:{},tokens:0,seconds:0};
