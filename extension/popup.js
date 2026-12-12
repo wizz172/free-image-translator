@@ -159,6 +159,11 @@ function displayReport(report,busy) {
     $('cpu').textContent='CPU '+number(100-percent)+' %';
   }
   $('phases').replaceChildren();
+  if(report.inputKind) {
+    const input=document.createElement('small');
+    input.textContent=t(report.inputKind==='original'?'Imagen original':report.inputKind==='screen'?'Captura de pantalla':'Región seleccionada');
+    $('phases').append(input);
+  }
   if(report.groups) {
     const line=document.createElement('small');
     line.textContent=t('Grupos de texto leídos')+' '+report.recognized+' / '+report.groups+(report.extras!=null?' · '+t('Adicionales')+' '+report.extras:'');

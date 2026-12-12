@@ -464,7 +464,7 @@ function textAnchors(regions,transcript) {
     const text=transcript['crop_'+r.id]?.trim();
     if (!text || text.length>500 || !sourceKey(text) ||
         /^#?\s*\d+$/.test(text) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) continue;
-    blocks.push(placeInRegion({text,kind:'speech',regionId:r.id,verified:true,
+    blocks.push(placeInRegion({text,kind:r.sideTitle?'caption':'speech',regionId:r.id,verified:true,
       continuesPrevious:false},r));
   }
   return blocks;
@@ -493,6 +493,34 @@ function attachObject(extra,anchors,regions,blocks) {
   return true;
 }
 
+// Mask boundaries can leave a single letter above or below a Japanese
+// column. Reconnect only a unique neighbour with a compatible word ending.
+function reconcileEdges(anchors,extra) {
+  if(!extra.w || !extra.h || extra.kind==='caption') return false;
+  const key=sourceKey(extra.text);
+  if(key.length>8) return false;
+  const near=anchors.filter(a=>{
+    const b=a.textBox, cx=extra.x+extra.w/2;
+    const gap=Math.max(b.y,extra.y)-Math.min(b.y+b.h,extra.y+extra.h);
+    return a.kind!=='caption' && cx>=b.x-b.w*.25 && cx<=b.x+1.25*b.w &&
+      gap<=Math.min(45,b.h*.38) && extra.h<=b.h*.65;
+  });
+  if(near.length!==1) return false;
+  const host=near[0], prior=sourceKey(host.text);
+  const above=extra.y+extra.h/2<host.textBox.y+host.textBox.h/2;
+  if(!key) return /^[…・.：:]+$/u.test(extra.text.trim()) && /[…・.：:]/u.test(host.text);
+  if(prior.includes(key) && (key.length>=2 || prior.startsWith(key) || prior.endsWith(key))) return true;
+  if(above && /^\p{Script=Han}$/u.test(key) && /^(いて|いで|って|んで|して|きて|えて)/u.test(prior)) {
+    host.text=key+host.text;
+    return true;
+  }
+  if(!above && /^[もはがをにのとへで]$/u.test(key) && /[\p{Script=Han}\p{Script=Katakana}ー]$/u.test(prior)) {
+    host.text+=key;
+    return true;
+  }
+  return false;
+}
+
 function completeTextPage(anchors,reading,regions,c) {
   // Drop a repeated reading only when the ink itself coincides.
   const unique=[], ignored=new Set();
@@ -519,7 +547,7 @@ function completeTextPage(anchors,reading,regions,c) {
   }
   const attached=new Set();
   if(c.sourceLang==='ja') for(const extra of reading.blocks) {
-    if(attachObject(extra,anchors,regions,reading.blocks)) attached.add(extra);
+    if(reconcileEdges(anchors,extra) || attachObject(extra,anchors,regions,reading.blocks)) attached.add(extra);
   }
   regions=regions.filter(r=>!ignored.has(r.id));
   const result=anchors.slice();
@@ -545,7 +573,7 @@ function completeTextPage(anchors,reading,regions,c) {
     // Count each passage once, never discard a distinct reading solely
     // because the page model guessed overlapping coordinates.
     const local=hits.length===1 ? anchors.findIndex(b=>b.regionId===hits[0].id) : -1;
-    if (key && local>=0 && extra.kind!=='caption') {
+    if (key && local>=0 && (extra.kind!=='caption' || anchors[local].kind==='caption')) {
       const prior=letters[local];
       if (key===prior || prior.includes(key)) continue;
       const region=hits[0];
@@ -676,6 +704,8 @@ async function readTextFirst(c,prepared,read,prompt) {
     const complete=anchors.filter(a=>{
       const region=prepared.regions.find(r=>r.id===a.regionId);
       const key=sourceKey(a.text);
+      if(c.sourceLang==='ja' && (/^(いて|って|んで|したら)/u.test(key) ||
+          /^(それでは|では|そこで|しかし)$/u.test(key) || /[のを]$/u.test(key))) return false;
       return key.length>=0.7*(region.estimatedChars||0) &&
         !(key.length<=3 && /(?:を|で|が|に|たら)$/u.test(key));
     });
@@ -851,6 +881,15 @@ try {
 }
 }
 // Supply only terms attested in the current line, for both draft and review.
+function preserveTerms(drafts,revised,pair) {
+  if(pair.from!=='ja' || !['es','en'].includes(pair.to)) return revised;
+  const terms=[[/肘/u,/\b(?:codos?|elbows?)\b/iu],[/首を.{0,8}支え/u,/\b(?:cuello|neck)\b/iu]];
+  return revised.map((b,i)=>{
+    const draft=drafts[i];
+    return terms.some(([src,target])=>src.test(sourceKey(draft.original)) &&
+      target.test(draft.text) && !target.test(b.text)) ? draft : b;
+  });
+}
 function dialogueTerms(original,pair) {
   if(pair.from!=='ja' || !['es','en'].includes(pair.to)) return [];
   const terms=[
@@ -864,7 +903,7 @@ function dialogueTerms(original,pair) {
     [/支えて/u,'支えて','sostén, sujeta','support, hold up']
   ];
   return original.flatMap((b,id)=>{
-    const hints=terms.filter(([re])=>re.test(b.text)).map(t=>t[1]+' = '+t[pair.to==='es'?2:3]);
+    const hints=terms.filter(([re])=>re.test(sourceKey(b.text))).map(t=>t[1]+' = '+t[pair.to==='es'?2:3]);
     return hints.length?['ID '+id+': '+hints.join(', ')]:[];
   });
 }
@@ -921,7 +960,7 @@ if(accepted.size){
   }
   if(mode!=='quality')return localResult(result, result, recognized.scene, 'off', c.privateMode);
   // A review is optional: preserve a validated first translation if review fails.
-  try{const draft=dialogueInput(original, result);const revised=await localChat(c,[{role:'system',content:system},{role:'user',content:`Review the proposed translations against their originals and context. If a short draft lost the action, object, or a person’s name present in the original, restore it. Do not shorten a full instruction to an interjection. Correct mistranslations, awkward literal wording, inconsistent names, missing negation, tense, and grammatical errors. Keep accurate translations unchanged. Do not change IDs or add details. Check who is speaking, who is addressed, and who or what receives the action. Return every ID in translations.\n${reference}${draft}`,images:[image]}],translationSchema,4096,true,'review');const checked=parseTranslations(revised,original,pair);if(checked)return localResult(checked, result, recognized.scene, 'applied', c.privateMode);}catch { /* Keep the validated draft when review fails. */ }
+  try{const draft=dialogueInput(original, result);const revised=await localChat(c,[{role:'system',content:system},{role:'user',content:`Review the proposed translations against their originals and context. If a short draft lost the action, object, or a person’s name present in the original, restore it. Do not shorten a full instruction to an interjection. Correct mistranslations, awkward literal wording, inconsistent names, missing negation, tense, and grammatical errors. Keep accurate translations unchanged. Do not change IDs or add details. Check who is speaking, who is addressed, and who or what receives the action. Return every ID in translations.\n${reference}${draft}`,images:[image]}],translationSchema,4096,true,'review');const checked=parseTranslations(revised,original,pair);if(checked)return localResult(preserveTerms(result,checked,pair), result, recognized.scene, 'applied', c.privateMode);}catch { /* Keep the validated draft when review fails. */ }
   return localResult(result, result, recognized.scene, 'skipped', c.privateMode);
 }
 throw Error('El modelo no produjo una traducción válida a '+pair.label+'. No se ha cubierto la imagen. Ningún bloque superó la validación de idioma e identificador.');}

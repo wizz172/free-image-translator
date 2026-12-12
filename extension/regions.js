@@ -125,6 +125,22 @@ function recoverColumnTails(clusters,parts,size,dark,width) {
     if(clusters[i].length===1 && clusters[i][0].consumed) clusters.splice(i,1);
 }
 
+// Oversized outlined vertical lettering often spans several panels.
+// Its white rims form a regular stack well beyond the normal glyph scale.
+function sideTitles(white,width,height) {
+  const rims=[];
+  connectedPixels(white,width,height,b=>{
+    if((b.x+b.w<width*.32 || b.x>width*.68) && b.w>=width*.065 && b.w<=width*.22 &&
+       b.h>=b.w*.7 && b.h<=b.w*3.6 && b.area>=b.w*b.h*.09 && b.area<=b.w*b.h*.6) rims.push(b);
+  });
+  if(rims.length>80) return [];
+  return groupRegions(rims,(a,b)=>{
+    const unit=Math.min(a.w,b.w);
+    return Math.abs(a.x+a.w/2-b.x-b.w/2)<unit*.25 && Math.max(a.w,b.w)<=unit*1.6 &&
+      Math.max(a.y,b.y)-Math.min(a.y+a.h,b.y+b.h)<=unit*.32;
+  }).filter(g=>g.length>=3).map(regionUnion).filter(b=>b.h>height*.45 && b.h>b.w*4);
+}
+
 function findVerticalRegions(image, restore=false, textFirst=false) {
   const {data,width,height} = image;
   if (width*height>1600000 || width<80 || height<80) return [];
@@ -225,6 +241,13 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
         overlapArea(a,b)>=b.w*b.h*0.95)) candidates.splice(i,1);
   }
   // A closed pale region can provide extra horizontal room inside an outlined balloon.
+  if(textFirst) for(const title of sideTitles(white,width,height)) {
+    for(let i=candidates.length-1;i>=0;i--) {
+      const b=candidates[i];
+      if(overlapArea(title,b)>0.5*b.w*b.h) candidates.splice(i,1);
+    }
+    candidates.push({...title,sideTitle:true,estimatedChars:Math.round(title.h/title.w)});
+  }
   const barrier = new Uint8Array(dark.length);
   for(let p=0;p<barrier.length;p++) barrier[p]=Math.min(data[p*4],data[p*4+1],data[p*4+2])<140;
   const dilated = new Uint8Array(barrier.length), background = new Uint8Array(barrier.length);
@@ -282,8 +305,8 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
     }
     const normalized=b=>({x:1000*b.x/width,y:1000*b.y/height,w:1000*b.w/width,h:1000*b.h/height});
     const bounds = paddedRegion(text,2,2,width,height);
-    const repair = ink ? restoreInk(image,bounds,ink) : null;
-    return {id:index+1,crop,textBox:normalized(bounds),estimatedChars:text.estimatedChars,repair,...normalized(layout)};
+    const repair = ink && !text.sideTitle ? restoreInk(image,bounds,ink) : null;
+    return {id:index+1,crop,...(text.sideTitle?{sideTitle:true}:{}),textBox:normalized(bounds),estimatedChars:text.estimatedChars,repair,...normalized(layout)};
   });
 }
 // Columns can start at different heights within one row of dialogue.

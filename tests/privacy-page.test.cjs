@@ -121,6 +121,7 @@ test('Only popup can retrieve anonymous timings, cleared on navigation',async()=
   port.onMessage.fire({result:{blocks:[],metrics:{model:'vision',mode:'agile',phases:{ocr:300},
     tokens:12,seconds:0.5,load:20,text:'dialogue',image:'private pixels'}}});
   await tick();
+  assert.equal(page.metrics().report.inputKind,'original');
   assert.equal(page.metrics().report.phases.ocr,300);
   assert.ok(!JSON.stringify(page.metrics()).includes('dialogue'));
   assert.ok(!JSON.stringify(page.metrics()).includes('pixels'));

@@ -669,3 +669,35 @@ test('All invalid outputs leave the page untouched and stop after one retry',asy
   await assert.rejects(e.runSection(config,'page',e.languagePair(config),[]),/Ningún bloque/);
   assert.equal(count,2);
 });
+
+test('Japanese edge readings belong to a unique nearby verb or name, not a distant speaker',()=>{
+  const e=engine(),anchors=e.textAnchors(regions,{crop_1:'ほらメルアリア',crop_2:'いてみて'});
+  const extras=[{kind:'speech',x:725,y:265,w:20,h:22,text:'も'},
+    {kind:'speech',x:134,y:85,w:20,h:22,text:'抱'},
+    {kind:'speech',x:134,y:750,w:20,h:22,text:'抱'}];
+  const r=e.completeTextPage(anchors,{blocks:extras},regions,config);
+  assert.equal(r.blocks.length,3);
+  assert.equal(r.blocks.find(b=>b.regionId===1).text,'ほらメルアリアも');
+  assert.equal(r.blocks.find(b=>b.regionId===2).text,'抱いてみて');
+  assert.ok(r.blocks.some(b=>b.text==='抱'));
+});
+test('An extra noun at the foot of its already complete column is not translated twice',()=>{
+  const e=engine(),anchors=e.textAnchors(regions,{crop_2:'まずは肘で首をそっと支えて'});
+  const r=e.completeTextPage(anchors,{blocks:[{kind:'speech',x:132,y:291,w:25,h:40,text:'首を'}]},regions,config);
+  assert.equal(r.blocks.length,1);
+});
+test('A long side stack of white outlines is separate from regular lettering',()=>{
+  const e=engine(),white=new Uint8Array(400*600);
+  for(let y=30;y<500;y+=64) for(let i=0;i<60;i++) for(let j=0;j<60;j++)
+    if(i<4||j<4||i>=56||j>=56)white[(y+j)*400+310+i]=1;
+  assert.equal(e.sideTitles(white,400,600).length,1);
+  white.fill(0);
+  assert.equal(e.sideTitles(white,400,600).length,0);
+});
+test('Review retains a draft that preserved an explicit Japanese anatomy term',()=>{
+  const e=engine(),draft=[{original:'肘で 首を そっと 支えて',text:'Sostén su cuello con el codo.'}];
+  const bad=[{...draft[0],text:'Sostén su cuello con el vientre.'}];
+  const good=[{...draft[0],text:'Apoya su cuello en el codo.'}];
+  assert.equal(e.preserveTerms(draft,bad,e.languagePair(config))[0],draft[0]);
+  assert.equal(e.preserveTerms(draft,good,e.languagePair(config))[0],good[0]);
+});

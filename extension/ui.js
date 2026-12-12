@@ -2,6 +2,9 @@
 globalThis.fitText = (() => {
   const english = {
     "Adicional": "Additional",
+    "Imagen original": "Original image",
+    "Captura de pantalla": "Screen capture",
+    "Región seleccionada": "Selected region",
     "Adicionales": "Additional",
     "Bloques sin traducir": "Untranslated blocks",
     "Bloques reintentados": "Retried blocks",
