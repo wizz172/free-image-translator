@@ -91,6 +91,40 @@ function restoreInk(image, bounds, ink) {
   for (let i=0;i<rgba.length;i+=8192) binary+=String.fromCharCode(...rgba.subarray(i,i+8192));
   return {width:w,height:h,pixels:btoa(binary)};
 }
+// A missed character can split one vertical line inside a multi-column
+// dialogue. Require a unique aligned continuation and an unobstructed gap.
+function recoverColumnTails(clusters,parts,size,dark,width) {
+  const loose=parts.filter(p=>p.glyphCount===1 || clusters.some(g=>g.length===1 && g[0]===p));
+  for(const group of clusters) {
+    if(group.length<2) continue;
+    const box=regionUnion(group);
+    for(const a of group) {
+      if(a.w>1.7*size || a.h<size || a.h<2*size && box.h<4*size) continue;
+      const matches=loose.filter(b=>{
+        const gap=b.y-a.y-a.h;
+        return !b.consumed && gap>size*1.1 && gap<=size*2.25 &&
+          b.w>=size*0.55 && b.w<=size*1.7 && b.h>=size*0.65 &&
+          Math.abs(b.x+b.w/2-a.x-a.w/2)<=size*0.42 &&
+          (b.y<box.y+box.h || b.h<=size*1.7 && a.h>=size*4);
+      });
+      if(matches.length!==1) continue;
+      const b=matches[0];
+      const left=Math.max(0,Math.floor(a.x-size/2)),right=Math.min(width,Math.ceil(a.x+a.w+size/2));
+      let divider=false;
+      for(let y=a.y+a.h;y<b.y;y++) {
+        let count=0;
+        for(let x=left;x<right;x++) count+=dark[y*width+x];
+        if(count>=(right-left)*0.85){divider=true;break;}
+      }
+      if(divider) continue;
+      Object.assign(a,regionUnion([a,b]),{glyphCount:a.glyphCount+b.glyphCount});
+      b.consumed=true;
+    }
+  }
+  for(let i=clusters.length-1;i>=0;i--)
+    if(clusters[i].length===1 && clusters[i][0].consumed) clusters.splice(i,1);
+}
+
 function findVerticalRegions(image, restore=false, textFirst=false) {
   const {data,width,height} = image;
   if (width*height>1600000 || width<80 || height<80) return [];
@@ -138,11 +172,12 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
   const sizes=glyphs.map(g=>Math.max(g.w,g.h)).sort((a,b)=>a-b);
   const size=sizes[Math.floor(sizes.length*0.7)];
   if (size<10) return []; // Very small glyphs fragment after resampling; use ordinary visual OCR.
-  const columns=groupRegions(glyphs,(a,b)=>{
+  const parts=groupRegions(glyphs,(a,b)=>{
     const gapX=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
     const gapY=Math.max(a.y,b.y)-Math.min(a.y+a.h,b.y+b.h);
     return gapX<=Math.max(3,size*0.25) && gapY<=size*1.1;
-  }).filter(g=>g.length>=2).map(g=>({...regionUnion(g),glyphCount:g.length}));
+  }).map(g=>({...regionUnion(g),glyphCount:g.length}));
+  const columns=parts.filter(g=>g.glyphCount>=2);
   function dividerBetween(a,b) {
     const left=a.x<b.x?a:b, right=a.x<b.x?b:a;
     const top=Math.max(a.y,b.y), bottom=Math.min(a.y+a.h,b.y+b.h);
@@ -155,7 +190,7 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
     }
     return covered/(bottom-top)>0.65;
   }
-  const regions=groupRegions(columns,(a,b)=>{
+  const clusters=groupRegions(columns,(a,b)=>{
     const gap=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
     const shared=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
     // An isolated horizontal mark can widen the bounding rectangle of a
@@ -168,7 +203,9 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
     const staggered=textFirst && gap<=size && Math.abs(a.y-b.y)<=size*2.1 &&
       shared>=0.7*Math.min(a.h,b.h) && Math.min(a.h,b.h)>=size*2 && Math.max(a.w,b.w)<=size*1.8;
     return gap>=0 && ((gap<=size*1.1 && Math.abs(a.y-b.y)<=size*1.25) || staggered) && !dividerBetween(a,b);
-  }).filter(g=>g.some(c=>c.h>=c.w*1.6 && c.h>=size*1.8)).map(g=>({...regionUnion(g),glyphCount:g.reduce((n,b)=>n+b.glyphCount,0),
+  });
+  if(textFirst) recoverColumnTails(clusters,parts,size,dark,width);
+  const regions=clusters.filter(g=>g.some(c=>c.h>=c.w*1.6 && c.h>=size*1.8)).map(g=>({...regionUnion(g),glyphCount:g.reduce((n,b)=>n+b.glyphCount,0),
     estimatedChars:g.reduce((n,b)=>n+Math.max(1,Math.round(b.h/(size*1.5))),0)}));
   for (const region of regions) {
     const punctuation=marks.filter(m=>m.x>=region.x-1 && m.x+m.w<=region.x+region.w+1 &&

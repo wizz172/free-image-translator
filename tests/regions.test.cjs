@@ -563,3 +563,37 @@ test('Interrupted streaming is recoverable only for a requested local crop sheet
   assert.equal(r.message.content,content);
   await assert.rejects(e.request(url,{streamResponse:true},'local'),/inválida/);
 });
+
+test('Aligned lower fragment joins a column unless a panel edge separates it',()=>{
+  const e=engine();
+  for(const barrier of [true,false]) {
+    const ink=new Uint8Array(100*150);
+    if(barrier) ink.fill(1,7500,7600);
+    const line={x:40,y:10,w:11,h:54,glyphCount:6};
+    const tail={x:41,y:81,w:10,h:11,glyphCount:1};
+    const groups=[[line,{x:60,y:10,w:11,h:48,glyphCount:4}]];
+    e.recoverColumnTails(groups,[line,tail],10,ink,100);
+    assert.equal(line.h,barrier?54:82);
+  }
+});
+test('Detached direct object rejoins the nearby instruction only with spatial and grammatical evidence',()=>{
+  const e=engine(),box={...regions[1],textBox:{x:100,y:450,w:100,h:240}};
+  const input='大丈夫よ ほらまずは肘でそっと支えて…';
+  const part={kind:'speech',text:'首を',x:134,y:700,w:30,h:54};
+  const run=(a,b)=>e.completeTextPage(e.textAnchors([box],{crop_2:a}),{blocks:[b]},[box],config).blocks;
+  const joined=run(input,part);
+  assert.equal(joined.length,1);
+  assert.equal(joined[0].text,'大丈夫よ ほらまずは肘で首をそっと支えて…');
+  assert.equal(run(joined[0].text,part).length,1);
+  assert.equal(run(input,{...part,x:400}).length,2);
+  assert.equal(run(input,{...part,kind:'caption'}).length,2);
+  assert.equal(run('大丈夫よ',part).length,2);
+});
+test('Japanese vocabulary guidance is restricted to matching lines and language',()=>{
+  const e=engine(),lines=[{text:'抱いてみて'},{text:'ほら'},{text:'首をそっと支えて'}];
+  const terms=to=>e.dialogueTerms(lines,{from:'ja',to});
+  assert.match(terms('es')[0],/ID 0: .*brazos.*prueba/);
+  assert.match(terms('en')[1],/ID 2: .*neck/);
+  assert.equal(terms('es').length,2);
+  assert.equal(terms('de').length,0);
+});
