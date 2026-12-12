@@ -141,6 +141,57 @@ function sideTitles(white,width,height) {
   }).filter(g=>g.length>=3).map(regionUnion).filter(b=>b.h>height*.45 && b.h>b.w*4);
 }
 
+// Thin breaks in outlined balloons can connect their white interior to
+// the page. Shrink the paper mask twice, then recover only compact ink
+// components surrounded by that same connected interior.
+function refinePaperGroups(candidates,white,dark,width,height,size,ink) {
+  let paper=white;
+  for(let k=0;k<2;k++) {
+    const next=new Uint8Array(paper.length);
+    for(let p=width+1;p<paper.length-width-1;p++)
+      next[p]=paper[p] && paper[p-1] && paper[p+1] && paper[p-width] && paper[p+width];
+    paper=next;
+  }
+  const outlines=[];
+  const labels=new Uint16Array(paper.length);
+  connectedPixels(paper,width,height,(b,pixels)=>{
+    if(b.w>=size*3 && b.w<=width*.32 && b.h>=size*4 && b.h<height*.45 &&
+        b.x>2 && b.y>2 && b.x+b.w<width-2 && b.y+b.h<height-2 &&
+        b.area>b.w*b.h*.36 && b.area<b.w*b.h*.88) {
+      const inside=candidates.filter(c=>overlapArea(c,b)>=c.w*c.h*.86);
+      if(inside.length) {
+        const id=outlines.length+1;
+        for(const p of pixels) labels[p]=id;
+        outlines.push({id,box:b,inside,parts:[]});
+      }
+    }
+  });
+  if(!outlines.length || outlines.length>24) return;
+  connectedPixels(dark,width,height,(b,pixels)=>{
+    if(b.area<4 || b.w>size*2.4 || b.h>size*2.4) return;
+    for(const o of outlines) {
+      const a=o.box;
+      if(b.x<a.x+2 || b.y<a.y+2 || b.x+b.w>a.x+a.w-2 || b.y+b.h>a.y+a.h-2) continue;
+      const cx=b.x+Math.floor(b.w/2),cy=b.y+Math.floor(b.h/2);
+      const margin=4;
+      const probes=[cy*width+b.x-margin,cy*width+b.x+b.w+margin,
+        (b.y-margin)*width+cx,(b.y+b.h+margin)*width+cx];
+      if(probes.filter(p=>labels[p]===o.id).length<2 || probes.filter(p=>white[p]).length<3) continue;
+      o.parts.push(b);
+      if(ink && probes.every(p=>labels[p]===o.id)) for(const p of pixels) ink[p]=1;
+    }
+  });
+  for(const {inside,parts} of outlines) {
+    if(parts.length<8 || inside.some(c=>!candidates.includes(c))) continue;
+    const bounds=regionUnion([...inside,...parts]);
+    if(candidates.some(b=>!inside.includes(b) && overlapArea(bounds,b)>0.2*b.w*b.h)) continue;
+    if(bounds.w>width*.32 || bounds.h>height*.45) continue;
+    const first=inside[0];
+    Object.assign(first,bounds,{estimatedChars:inside.reduce((n,b)=>n+b.estimatedChars,0)});
+    for(const b of inside.slice(1)) candidates.splice(candidates.indexOf(b),1);
+  }
+}
+
 function findVerticalRegions(image, restore=false, textFirst=false) {
   const {data,width,height} = image;
   if (width*height>1600000 || width<80 || height<80) return [];
@@ -240,11 +291,19 @@ function findVerticalRegions(image, restore=false, textFirst=false) {
     if(candidates.some(a=>a.w>=b.w*1.6 && a.h>=b.h &&
         overlapArea(a,b)>=b.w*b.h*0.95)) candidates.splice(i,1);
   }
+  if(textFirst && candidates.length) refinePaperGroups(candidates,white,dark,width,height,size,ink);
   // A closed pale region can provide extra horizontal room inside an outlined balloon.
   if(textFirst) for(const title of sideTitles(white,width,height)) {
     for(let i=candidates.length-1;i>=0;i--) {
       const b=candidates[i];
-      if(overlapArea(title,b)>0.5*b.w*b.h) candidates.splice(i,1);
+      const end=title.y+title.h;
+      const tail=Math.abs(b.x+b.w/2-title.x-title.w/2)<title.w*.3 &&
+        b.y>=end-title.w && b.y<=end+title.w*.3 && b.w<title.w &&
+        b.y+b.h<=end+title.w*1.7;
+      if(tail || overlapArea(title,b)>0.5*b.w*b.h) {
+        if(tail) title.h=Math.max(title.h,b.y+b.h-title.y);
+        candidates.splice(i,1);
+      }
     }
     candidates.push({...title,sideTitle:true,estimatedChars:Math.round(title.h/title.w)});
   }

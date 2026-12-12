@@ -712,3 +712,32 @@ test('Supplemental dots leave artwork untouched and sentence punctuation survive
   assert.ok(r.blocks.some(b=>b.text==='ほら…'));
   assert.ok(r.blocks.some(b=>b.text==='春の日…'));
 });
+
+test('A title ending and its separate repeated syllable are reconciled only beside that title',()=>{
+  const e=engine(),side={id:1,x:750,y:50,w:100,h:700,textBox:{x:760,y:50,w:80,h:700},sideTitle:true};
+  const run=x=>{
+    const list=[side,{id:2,x,y:748,w:60,h:100,textBox:{x,y:748,w:60,h:100}}];
+    const a=e.textAnchors(list,{crop_1:'俺は努力し続けた',crop_2:'た…'});
+    return e.completeTextPage(a,{blocks:[]},list,config).blocks;
+  };
+  assert.equal(run(770).length,1);
+  assert.equal(run(100).length,2);
+});
+test('A kana reading beside a Japanese name supplies one pronunciation hint',()=>{
+  const e=engine();
+  const hints=e.dialogueTerms([{text:'かみしろあきら神代彰先生です!!'}],e.languagePair(config));
+  assert.match(hints[0],/かみしろあきら for 神代彰.*ONE name/);
+});
+test('Separated columns on continuous paper join without crossing a solid divider',()=>{
+  const e=engine(),width=400,height=400;
+  for(const divider of [false,true]){
+    const white=new Uint8Array(width*height),dark=new Uint8Array(width*height);
+    for(let y=60;y<220;y++) for(let x=60;x<180;x++) if(!divider || x!==120) white[y*width+x]=1;
+    for(const x of [80,140]) for(let row=0;row<7;row++) for(let y=80+row*18;y<90+row*18;y++)
+      for(let dx=0;dx<10;dx++){white[y*width+x+dx]=0;dark[y*width+x+dx]=1;}
+    const boxes=[80,140].map(x=>({x,y:80,w:10,h:100,estimatedChars:6}));
+    e.refinePaperGroups(boxes,white,dark,width,height,12,null);
+    assert.equal(boxes.length,divider?2:1);
+    if(!divider) assert.ok(boxes[0].h>=118);
+  }
+});
